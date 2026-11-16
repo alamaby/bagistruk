@@ -12,7 +12,7 @@ import '../../../domain/entities/assignment.dart';
 import '../../../domain/entities/bill.dart';
 import '../../../domain/entities/item.dart';
 import '../../../domain/entities/participant.dart';
-import '../../../domain/services/money.dart';
+import '../../../domain/services/bill_calculator.dart';
 import '../../settings/providers/profile_notifier.dart';
 import 'saved_participants_notifier.dart';
 
@@ -79,85 +79,33 @@ abstract class SplitState with _$SplitState {
   }
 
   /// Proportional share: tax & service split based on each participant's
-  /// share of the items' subtotal. Items with multiple assignees split the
-  /// item subtotal evenly (50:50 for two, etc.).
+  /// share of the items' subtotal, honoring [Assignment.shareWeight].
   ///
-  /// Rounding: each per-participant total is rounded to the bill currency's
-  /// smallest payable unit (whole rupiah for IDR, cents for USD); any drift
-  /// caused by rounding is absorbed by the last participant so the sum of
-  /// participant totals exactly matches [Bill.totalAmount] when every item is
-  /// assigned.
+  /// Delegates to [BillCalculator.calculateBreakdown] — the single source of
+  /// split math shared with the bill-detail screen. Rounding drift is absorbed
+  /// by the last participant so the sum of participant totals exactly matches
+  /// [Bill.totalAmount] when every item is assigned.
   List<ParticipantTotal> calculateTotals() {
-    final currency = bill.currencyCode;
-    final totalSubtotal = itemsSubtotal;
-    final raw = <_RawTotal>[];
-    for (final p in participants) {
-      var pSub = 0.0;
-      for (final it in items) {
-        final assignees = assignments
-            .where((a) => a.itemId == it.id)
-            .toList(growable: false);
-        if (assignees.isEmpty) continue;
-        if (assignees.any((a) => a.participantId == p.id)) {
-          pSub += (it.price * it.qty) / assignees.length;
-        }
-      }
-      final share = totalSubtotal == 0 ? 0.0 : pSub / totalSubtotal;
-      raw.add(
-        _RawTotal(
-          participantId: p.id,
-          subtotal: pSub,
-          tax: bill.tax * share,
-          service: bill.service * share,
+    final breakdown = const BillCalculator().calculateBreakdown(
+      items: items,
+      assignments: assignments,
+      participants: participants,
+      tax: bill.tax,
+      service: bill.service,
+      totalAmount: bill.totalAmount,
+      currencyCode: bill.currencyCode,
+    );
+    return [
+      for (final b in breakdown)
+        ParticipantTotal(
+          participantId: b.participantId,
+          subtotal: b.subtotal,
+          tax: b.tax,
+          service: b.service,
+          total: b.total,
         ),
-      );
-    }
-
-    final result = raw
-        .map(
-          (r) => ParticipantTotal(
-            participantId: r.participantId,
-            subtotal: Money.roundToCurrency(r.subtotal, currency),
-            tax: Money.roundToCurrency(r.tax, currency),
-            service: Money.roundToCurrency(r.service, currency),
-            total: Money.roundToCurrency(
-              r.subtotal + r.tax + r.service,
-              currency,
-            ),
-          ),
-        )
-        .toList();
-
-    // Absorb rounding drift on the last assigned participant so the sum of
-    // displayed totals matches the bill total exactly.
-    if (result.isNotEmpty && unassignedSubtotal <= 0.0001) {
-      final summed = result.fold<double>(0, (s, r) => s + r.total);
-      final drift = Money.roundToCurrency(bill.totalAmount, currency) - summed;
-      if (drift != 0) {
-        for (var i = result.length - 1; i >= 0; i--) {
-          if (result[i].total > 0) {
-            result[i] = result[i].copyWith(total: result[i].total + drift);
-            break;
-          }
-        }
-      }
-    }
-
-    return result;
+    ];
   }
-}
-
-class _RawTotal {
-  _RawTotal({
-    required this.participantId,
-    required this.subtotal,
-    required this.tax,
-    required this.service,
-  });
-  final String participantId;
-  final double subtotal;
-  final double tax;
-  final double service;
 }
 
 @freezed

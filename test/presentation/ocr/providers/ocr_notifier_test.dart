@@ -64,7 +64,7 @@ void main() {
 
       final future = container
           .read(ocrProvider.notifier)
-          .process([Uint8List.fromList([1, 2, 3])]);
+          .process([() async => Uint8List.fromList([1, 2, 3])]);
 
       // Yield once so the synchronous state change inside `process` is
       // observed before the awaited repository call resolves.
@@ -90,7 +90,7 @@ void main() {
 
       await container
           .read(ocrProvider.notifier)
-          .process([Uint8List.fromList([0])]);
+          .process([() async => Uint8List.fromList([0])]);
 
       final state = container.read(ocrProvider);
       expect(state, isA<OcrFailure>());
@@ -101,7 +101,10 @@ void main() {
       final completer = Completer<Result<OcrResult>>();
       when(mockRepo.processReceipt(any)).thenAnswer((_) => completer.future);
 
-      final images = List.generate(3, (_) => Uint8List.fromList([0]));
+      final images = List.generate(
+        3,
+        (_) => () async => Uint8List.fromList([0]),
+      );
 
       final future = container
           .read(ocrProvider.notifier)
@@ -143,7 +146,7 @@ void main() {
       );
 
       await container.read(ocrProvider.notifier).process(
-        [Uint8List.fromList([0])],
+        [() async => Uint8List.fromList([0])],
         hint: 'menu includes 11% PB1',
         currency: 'IDR',
       );
@@ -170,7 +173,7 @@ void main() {
     );
 
     await container.read(ocrProvider.notifier).process(
-      [Uint8List.fromList([0])],
+      [() async => Uint8List.fromList([0])],
     );
     expect(container.read(ocrProvider), isA<OcrSuccess>());
 

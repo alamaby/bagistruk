@@ -151,9 +151,8 @@ void main() {
     });
 
     test('forwards request fields and maps DTO to entity', () async {
-      final images = [
-        Uint8List.fromList([1, 2, 3]),
-      ];
+      final bytes = Uint8List.fromList([1, 2, 3]);
+      final images = [() async => bytes];
       final dto = OcrResponseDto(
         items: const [OcrLineItemDto(name: 'Noodles', price: 25000, qty: 2)],
         detectedTotal: 50000,
@@ -187,7 +186,7 @@ void main() {
     });
 
     test('preserves exact service failure', () async {
-      final images = [Uint8List(0)];
+      final images = [() async => Uint8List(0)];
       const failure = Failure.server(code: 429, message: 'quota exceeded');
       when(service.processReceipt(
         images,

@@ -9,7 +9,9 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'app.dart';
 import 'core/ads/ad_service.dart';
+import 'core/config/app_constants.dart';
 import 'core/config/env.dart';
+import 'core/error/global_error_handler.dart';
 import 'core/format/app_format.dart';
 import 'core/format/device_locale_defaults.dart';
 import 'core/utils/app_logger.dart';
@@ -17,8 +19,7 @@ import 'data/providers.dart';
 import 'data/services/deep_link_handler.dart';
 import 'data/services/password_recovery_session.dart';
 import 'l10n/generated/app_l10n.dart';
-import 'l10n/generated/app_l10n_en.dart';
-import 'l10n/generated/app_l10n_id.dart';
+import 'l10n/startup_l10n.dart';
 
 /// Entry point.
 ///
@@ -27,6 +28,10 @@ import 'l10n/generated/app_l10n_id.dart';
 /// surface as a visible error screen instead of a frozen Flutter logo.
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // Installed before any async bootstrap work: an error thrown while loading
+  // .env or initializing Supabase must be logged and swallowed the same way a
+  // runtime error is.
+  installGlobalErrorHandlers();
 
   // Create recovery session FIRST so DeepLinkHandler can use it during
   // initial link processing (which happens inside _bootstrap).
@@ -36,7 +41,7 @@ Future<void> main() async {
   final initError = await _bootstrap(recovery);
 
   if (initError != null) {
-    final l10n = _resolveStartupL10n();
+    final l10n = resolveStartupL10n();
     runApp(_StartupErrorApp(error: initError, l10n: l10n));
     return;
   }
@@ -47,12 +52,6 @@ Future<void> main() async {
       child: const BagiStrukApp(),
     ),
   );
-}
-
-AppL10n _resolveStartupL10n() {
-  return Intl.defaultLocale?.toLowerCase().startsWith('id') == true
-      ? AppL10nId()
-      : AppL10nEn();
 }
 
 Future<String?> _bootstrap(PasswordRecoverySession recovery) async {
@@ -74,6 +73,12 @@ Future<String?> _bootstrap(PasswordRecoverySession recovery) async {
     await Supabase.initialize(
       url: Env.supabaseUrl,
       publishableKey: Env.supabasePublishableKey,
+      // Bound each PostgREST attempt so a dead network surfaces as a
+      // retryable error instead of an endless spinner (the client otherwise
+      // waits on the OS socket timeout, which can be minutes on mobile).
+      postgrestOptions: const PostgrestClientOptions(
+        requestTimeout: AppConstants.postgrestRequestTimeout,
+      ),
     ).timeout(const Duration(seconds: 10));
   } catch (e) {
     return 'Failed to initialize Supabase: $e';

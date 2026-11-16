@@ -10,6 +10,7 @@ import 'package:intl/intl.dart';
 import '../../../core/config/app_constants.dart';
 import '../../../core/format/app_format.dart';
 import '../../../core/format/currency_formatter.dart';
+import '../../../core/format/money_input.dart';
 import '../../../core/router/routes.dart';
 import '../../../core/utils/app_logger.dart';
 import '../../../data/services/settlement_reminder_service.dart';
@@ -47,6 +48,11 @@ class _BillReviewScreenState extends ConsumerState<BillReviewScreen> {
   final FocusNode _taxFocus = FocusNode();
   final FocusNode _serviceFocus = FocusNode();
   final Map<String, _ItemControllers> _itemCtrls = {};
+
+  /// Amount fields whose current text cannot be parsed. The last valid value
+  /// stays in the notifier, but save is blocked until the text is fixed so an
+  /// invalid entry can never be persisted as a silent 0.
+  final Set<String> _invalidAmounts = {};
 
   /// Local id of the item added most recently via "Tambah item", awaiting a
   /// post-frame focus on its name field. Consumed once in [build].
@@ -106,12 +112,52 @@ class _BillReviewScreenState extends ConsumerState<BillReviewScreen> {
       ctrls.dispose();
       return true;
     });
+    // Drop validation flags for items that no longer exist so a recycled
+    // localId can never inherit a stale error.
+    const pricePrefix = 'price:';
+    _invalidAmounts.removeWhere(
+      (key) =>
+          key.startsWith(pricePrefix) &&
+          !nextIds.contains(key.substring(pricePrefix.length)),
+    );
     for (final it in state.items) {
       _itemCtrls.putIfAbsent(it.localId, () => _ItemControllers.fromItem(it));
     }
   }
 
+  /// Applies a money field edit under the bill currency's grouping rules.
+  ///
+  /// Empty text means "no amount" (0). Anything else must parse — otherwise
+  /// the field is flagged invalid and save is blocked, so a half-typed value
+  /// (`12.`) or a paste that survives the formatter can never be persisted as
+  /// a silent 0.
+  void _updateMoney(
+    String key,
+    String text,
+    String currencyCode,
+    ValueChanged<double> apply,
+  ) {
+    final trimmed = text.trim();
+    final parsed = trimmed.isEmpty
+        ? 0.0
+        : parseMoneyInput(trimmed, currencyCode: currencyCode);
+    setState(() {
+      if (parsed == null) {
+        _invalidAmounts.add(key);
+      } else {
+        _invalidAmounts.remove(key);
+      }
+    });
+    if (parsed != null) apply(parsed);
+  }
+
   Future<void> _onSave() async {
+    if (_invalidAmounts.isNotEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(AppL10n.of(context).billReviewInvalidAmount)),
+      );
+      return;
+    }
     final result = await _notifier.save();
     if (!mounted) return;
     switch (result) {
@@ -128,9 +174,11 @@ class _BillReviewScreenState extends ConsumerState<BillReviewScreen> {
         // showing a stale summary): force a refetch so the new bill appears
         // without the user pulling to refresh.
         ref.invalidate(historyListProvider);
-        context.pushNamed(
-          Routes.billSplitName,
-          pathParameters: {'billId': billId},
+        unawaited(
+          context.pushNamed(
+            Routes.billSplitName,
+            pathParameters: {'billId': billId},
+          ),
         );
     }
   }
@@ -379,10 +427,20 @@ class _BillReviewScreenState extends ConsumerState<BillReviewScreen> {
                       controllers: ctrls,
                       onNameChanged: (v) =>
                           _notifier.updateItem(item.localId, name: v),
-                      onPriceChanged: (v) => _notifier.updateItem(
-                        item.localId,
-                        price: double.tryParse(v.trim()) ?? 0,
+                      onPriceChanged: (v) => _updateMoney(
+                        'price:${item.localId}',
+                        v,
+                        state.currency,
+                        (value) => _notifier.updateItem(
+                          item.localId,
+                          price: value,
+                        ),
                       ),
+                      priceError: _invalidAmounts.contains(
+                        'price:${item.localId}',
+                      )
+                          ? l10n.billReviewInvalidAmount
+                          : null,
                       onQtyChanged: (v) => _notifier.updateItem(
                         item.localId,
                         qty: double.tryParse(v.trim()) ?? 0,
@@ -400,10 +458,24 @@ class _BillReviewScreenState extends ConsumerState<BillReviewScreen> {
                 serviceCtrl: _serviceCtrl,
                 taxFocus: _taxFocus,
                 serviceFocus: _serviceFocus,
-                onTaxChanged: (v) =>
-                    _notifier.setTax(double.tryParse(v.trim()) ?? 0),
-                onServiceChanged: (v) =>
-                    _notifier.setService(double.tryParse(v.trim()) ?? 0),
+                taxError: _invalidAmounts.contains('tax')
+                    ? l10n.billReviewInvalidAmount
+                    : null,
+                serviceError: _invalidAmounts.contains('service')
+                    ? l10n.billReviewInvalidAmount
+                    : null,
+                onTaxChanged: (v) => _updateMoney(
+                  'tax',
+                  v,
+                  state.currency,
+                  _notifier.setTax,
+                ),
+                onServiceChanged: (v) => _updateMoney(
+                  'service',
+                  v,
+                  state.currency,
+                  _notifier.setService,
+                ),
                 onSave: _onSave,
               ),
           ],
@@ -752,6 +824,7 @@ class _ItemCard extends StatelessWidget {
     required this.controllers,
     required this.onNameChanged,
     required this.onPriceChanged,
+    required this.priceError,
     required this.onQtyChanged,
   });
 
@@ -759,6 +832,7 @@ class _ItemCard extends StatelessWidget {
   final _ItemControllers controllers;
   final ValueChanged<String> onNameChanged;
   final ValueChanged<String> onPriceChanged;
+  final String? priceError;
   final ValueChanged<String> onQtyChanged;
 
   @override
@@ -821,11 +895,15 @@ class _ItemCard extends StatelessWidget {
                       decimal: true,
                     ),
                     inputFormatters: [
-                      FilteringTextInputFormatter.allow(RegExp(r'[0-9.]')),
+                      // Grouping separators are part of how receipts print
+                      // money in IDR/EUR (`12.500`, `12.500,50`), so they
+                      // must survive the formatter and reach the parser.
+                      FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]')),
                     ],
                     onChanged: onPriceChanged,
                     decoration: InputDecoration(
                       labelText: AppL10n.of(context).billReviewUnitPriceLabel,
+                      errorText: priceError,
                       isDense: true,
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(10.r),
@@ -870,6 +948,8 @@ class _StickyBottom extends StatelessWidget {
     required this.serviceCtrl,
     required this.taxFocus,
     required this.serviceFocus,
+    required this.taxError,
+    required this.serviceError,
     required this.onTaxChanged,
     required this.onServiceChanged,
     required this.onSave,
@@ -881,6 +961,8 @@ class _StickyBottom extends StatelessWidget {
   final TextEditingController serviceCtrl;
   final FocusNode taxFocus;
   final FocusNode serviceFocus;
+  final String? taxError;
+  final String? serviceError;
   final ValueChanged<String> onTaxChanged;
   final ValueChanged<String> onServiceChanged;
   final VoidCallback onSave;
@@ -931,13 +1013,14 @@ class _StickyBottom extends StatelessWidget {
                             ),
                             inputFormatters: [
                               FilteringTextInputFormatter.allow(
-                                RegExp(r'[0-9.]'),
+                                RegExp(r'[0-9.,]'),
                               ),
                             ],
                             focusNode: taxFocus,
                             onChanged: onTaxChanged,
                             decoration: InputDecoration(
                               labelText: AppL10n.of(context).billReviewTaxLabel,
+                              errorText: taxError,
                               isDense: true,
                               floatingLabelBehavior:
                                   FloatingLabelBehavior.always,
@@ -957,7 +1040,7 @@ class _StickyBottom extends StatelessWidget {
                             ),
                             inputFormatters: [
                               FilteringTextInputFormatter.allow(
-                                RegExp(r'[0-9.]'),
+                                RegExp(r'[0-9.,]'),
                               ),
                             ],
                             focusNode: serviceFocus,
@@ -966,6 +1049,7 @@ class _StickyBottom extends StatelessWidget {
                               labelText: AppL10n.of(
                                 context,
                               ).billReviewServiceLabel,
+                              errorText: serviceError,
                               isDense: true,
                               floatingLabelBehavior:
                                   FloatingLabelBehavior.always,

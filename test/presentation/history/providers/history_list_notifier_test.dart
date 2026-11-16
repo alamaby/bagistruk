@@ -36,6 +36,11 @@ class FakeBillRepository implements IBillRepository {
   /// When true, the next `listHistoryBillsPage` call returns a failure.
   bool failNextPage = false;
 
+  /// Failure returned by the next failing page request. Lets tests assert that
+  /// the notifier preserves the real failure type instead of collapsing it to
+  /// `Failure.unknown`.
+  Failure nextPageFailure = const Failure.unknown('boom', null);
+
   /// When non-null, every `listHistoryBillsPage` call awaits this hook before
   /// responding, letting tests control response ordering (overlapping refresh).
   Future<void> Function(ListHistoryCall call)? gateFor;
@@ -79,7 +84,7 @@ class FakeBillRepository implements IBillRepository {
     }
     if (failNextPage) {
       failNextPage = false;
-      return Result.failure(Failure.unknown('boom', null));
+      return Result.failure(nextPageFailure);
     }
     final responder = this.responder;
     if (responder == null) {
@@ -557,6 +562,52 @@ void main() {
       final after = container.read(historyListProvider);
       expect(after.items, hasLength(2));
       expect(after.items.map((b) => b.id), ['b1', 'b2']);
+    });
+
+    test('initial load keeps the real NetworkFailure', () async {
+      fakeRepo.nextPageFailure = const Failure.network('offline');
+      fakeRepo.failNextPage = true;
+
+      final state = await listenAndSettle();
+
+      expect(state.initialFailure, const Failure.network('offline'));
+      expect(state.initialFailure, isNot(isA<UnknownFailure>()));
+    });
+
+    test('loadMore keeps the real ServerFailure', () async {
+      fakeRepo.summary = const HistorySummary(
+        totalBillCount: 2,
+        availableCurrencies: ['IDR'],
+        outstanding: [],
+      );
+      fakeRepo.responder = (call) => HistoryBillPage(
+        bills: [
+          _bill(
+            id: 'first',
+            currency: 'IDR',
+            amount: 1000,
+            createdAt: DateTime.utc(2026, 7, 1),
+          ),
+        ],
+        hasMore: true,
+        nextCursor: _cursorFor('first', DateTime.utc(2026, 7, 1), 'newest'),
+      );
+
+      await listenAndSettle();
+      fakeRepo.nextPageFailure = const Failure.server(
+        code: 500,
+        message: 'boom',
+      );
+      fakeRepo.failNextPage = true;
+
+      await container.read(historyListProvider.notifier).loadMore();
+      await settleFirstPage();
+
+      final after = container.read(historyListProvider);
+      expect(
+        after.loadMoreFailure,
+        const Failure.server(code: 500, message: 'boom'),
+      );
     });
 
     test('failed refresh keeps existing items', () async {

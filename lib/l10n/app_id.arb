@@ -376,6 +376,9 @@
   },
   "deleteBillSuccess": "Bill dipindahkan ke Bill terhapus.",
   "errorGeneric": "Terjadi kesalahan. Coba lagi.",
+  "historyErrorNetwork": "Tidak ada koneksi internet. Periksa jaringan lalu coba lagi.",
+  "historyErrorAuth": "Sesi kamu sudah berakhir. Silakan masuk lagi.",
+  "historyErrorServer": "Riwayat gagal dimuat dari server. Coba lagi sebentar lagi.",
   "authErrorNetwork": "Tidak ada koneksi internet. Coba lagi setelah jaringan stabil.",
   "authErrorServer": "Server bermasalah: {message}. Coba lagi sebentar lagi.",
   "@authErrorServer": {
@@ -680,6 +683,7 @@
   "billReviewTitleRequired": "Judul tidak boleh kosong.",
   "billReviewItemsRequired": "Tambahkan minimal satu item.",
   "billReviewInvalidItem": "Periksa nama, harga, dan qty setiap item.",
+  "billReviewInvalidAmount": "Masukkan nominal yang valid.",
   "billReviewSaveBillFailed": "Gagal simpan bill: {message}",
   "@billReviewSaveBillFailed": {
     "placeholders": {
@@ -1109,6 +1113,9 @@
     }
   },
   "billDetailParticipantPhoneHint": "Telepon (opsional)",
+  "appUnexpectedErrorTitle": "Terjadi kesalahan",
+  "appUnexpectedErrorBody": "Layar ini gagal ditampilkan. Data yang tersimpan tetap aman.",
+  "appUnexpectedErrorAction": "Tutup lalu buka lagi aplikasinya.",
   "appInitErrorTitle": "BagiStruk gagal dimulai",
   "appInitErrorRetryHint": "Cek koneksi internet, lalu buka ulang aplikasi. Kalau masih bermasalah, periksa file .env dan setting Supabase.",
   "appInitErrorEnvLoad": "Gagal muat konfigurasi (.env): {message}",

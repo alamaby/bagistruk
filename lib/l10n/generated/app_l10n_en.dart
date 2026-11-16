@@ -655,6 +655,18 @@ class AppL10nEn extends AppL10n {
   String get errorGeneric => 'Something went wrong. Please try again.';
 
   @override
+  String get historyErrorNetwork =>
+      'No internet connection. Check your network and try again.';
+
+  @override
+  String get historyErrorAuth =>
+      'Your session has expired. Please sign in again.';
+
+  @override
+  String get historyErrorServer =>
+      'Couldn\'t load your history from the server. Try again in a moment.';
+
+  @override
   String get authErrorNetwork =>
       'No internet connection. Try again when the network is stable.';
 
@@ -1202,6 +1214,9 @@ class AppL10nEn extends AppL10n {
   @override
   String get billReviewInvalidItem =>
       'Check the name, price, and quantity for every item.';
+
+  @override
+  String get billReviewInvalidAmount => 'Enter a valid amount.';
 
   @override
   String billReviewSaveBillFailed(String message) {
@@ -1812,6 +1827,17 @@ class AppL10nEn extends AppL10n {
 
   @override
   String get billDetailParticipantPhoneHint => 'Phone (optional)';
+
+  @override
+  String get appUnexpectedErrorTitle => 'Something went wrong';
+
+  @override
+  String get appUnexpectedErrorBody =>
+      'This screen couldn\'t be displayed. Your saved data is safe.';
+
+  @override
+  String get appUnexpectedErrorAction =>
+      'Close and reopen the app to continue.';
 
   @override
   String get appInitErrorTitle => 'BagiStruk failed to start';

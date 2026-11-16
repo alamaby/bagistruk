@@ -1,8 +1,17 @@
 import 'package:image_picker/image_picker.dart';
 
 abstract interface class IImagePicker {
-  Future<List<XFile>> pickMultiImage({int? imageQuality});
-  Future<XFile?> pickImage({required ImageSource source, int? imageQuality});
+  Future<List<XFile>> pickMultiImage({
+    int? imageQuality,
+    double? maxWidth,
+    double? maxHeight,
+  });
+  Future<XFile?> pickImage({
+    required ImageSource source,
+    int? imageQuality,
+    double? maxWidth,
+    double? maxHeight,
+  });
 }
 
 class ImagePickerAdapter implements IImagePicker {
@@ -11,10 +20,26 @@ class ImagePickerAdapter implements IImagePicker {
   final ImagePicker _inner;
 
   @override
-  Future<List<XFile>> pickMultiImage({int? imageQuality}) =>
-      _inner.pickMultiImage(imageQuality: imageQuality);
+  Future<List<XFile>> pickMultiImage({
+    int? imageQuality,
+    double? maxWidth,
+    double? maxHeight,
+  }) => _inner.pickMultiImage(
+    imageQuality: imageQuality,
+    maxWidth: maxWidth,
+    maxHeight: maxHeight,
+  );
 
   @override
-  Future<XFile?> pickImage({required ImageSource source, int? imageQuality}) =>
-      _inner.pickImage(source: source, imageQuality: imageQuality);
+  Future<XFile?> pickImage({
+    required ImageSource source,
+    int? imageQuality,
+    double? maxWidth,
+    double? maxHeight,
+  }) => _inner.pickImage(
+    source: source,
+    imageQuality: imageQuality,
+    maxWidth: maxWidth,
+    maxHeight: maxHeight,
+  );
 }

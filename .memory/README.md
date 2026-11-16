@@ -1,9 +1,13 @@
 # Project Memory — BagiStruk
 
-- **Updated:** 2026-09-22 09:25
+- **Updated:** 2026-11-16 10:56
 - **Format version:** 1
 
 ## Current State
+
+- **2026-11-16:** Sprint 5 improvement selesai (belum di-commit): OCR upload dibatasi 2048 px + encode concurrency 2 + preflight 20 MB (`OcrPayloadBuilder`, lazy `ReceiptImageLoader`); parsing uang sadar zero-decimal (`parseMoneyInput`, `12.500` → 12500) dengan error inline; PostgREST timeout 20 s + OCR abort 120 s dan `Failure` asli dipertahankan di history; global error boundary + fallback dependency-free + ARB `appUnexpectedErrorTitle/Body/Action`; `BillCalculator.calculateBreakdown` menjadi satu-satunya split math (honor `shareWeight`) untuk Split & Bill Detail. Verifikasi: `flutter test` 707 passed, analyze 0 error. Sisa: smoke test device low-RAM. Detail: [plan](../plans/2026-11-15-shippable-improvements-sprint.md), [entry](2026-11-16/105600-shippable-improvements-sprint.md).
+
+- **2026-09-22:** Supabase publishable/secret key migration S1–S13 code done + S14 deploy done: `supabase_flutter 2.17.2` + `publishableKey` dengan fallback anon (client), helper `_shared/supabase_keys.ts` + 6 test, 13 fungsi dual-read, 12 fungsi ter-deploy ke project `cxgllbkbcwnqlyjoshsb` (version bump; `sync-disposable` wajib `--no-verify-jwt` — deviasi vs teks plan, terbukti via probe 401 dari kode = `secretKey()` parse OK). Verifikasi: analyze 0 errors, `flutter test` 673 passed, deno suites hijau (1 pre-existing). Sisa operator: dual-APK manual + keepalive. Legacy tetap aktif (S15 dilarang). Detail: [plan](../plans/2026-09-22-supabase-publishable-secret-key-migration-plan.md), [entry](2026-09-22/235434-supabase-publishable-secret-key-migration.md).
 
 - **2026-09-22:** Landing publishable-key migration (pra-deploy audit): publishable key sudah ada di project (`sb_publishable_...`, legacy anon tetap aktif), lokal `.env.local` landing sudah terisi, `vite build` hijau. M2 (swap env + redeploy Vercel) tertahan blocker: Vercel CLI tidak ter-auth — harus dilakukan manual via Dashboard. Detail: [plan](../plans/2026-09-22-landing-publishable-key-migration-plan.md), [entry](2026-09-22/092400-landing-publishable-key-migration-predeploy-audit.md).
 - **2026-09-21:** Share-link RPC parse fix (code done, smoke pending): `createShareToken` di `bill_remote_datasource.dart` sekarang pakai `rpc<List<dynamic>>` persis sesuai plan (sebelumnya `rpc<Map>` yang crash saat `_parseResponse` cast List→Map); 3 regression test memanggil `createShareToken` asli via fake manual. Review 17:20 memperbaiki deviasi (helper statis interim dihapus). Detail: [plan](../plans/2026-09-21-fix-share-link-rpc-parse-plan.md), [entry](2026-09-21/134800-fix-share-link-rpc-parse.md).
@@ -40,7 +44,7 @@
 - Operator bump `app_config` `legal.terms_version`/`privacy_version` 1→2 via Supabase Dashboard setelah rilis `0.29.1+74` (MCP read-only; jangan bump sebelum rollout karena aset markdown ter-bundle). Detail: [plan](../plans/2026-09-04-legal-docs-refresh-plan.md).
 - Manual sync: `bagistruk-landing-page/src/legalContent.ts`, public privacy URL (host `docs/privacy-policy.md`), Play Console Data Safety check (tidak ada tipe data baru, hanya jalur foto baru via share intent).
 - Manual device verification for share-to-scan (adb SEND/SEND_MULTIPLE, cold/warm, gates) + `flutter build apk --split-per-abi`. Commits ter-push (`4a3f538`, `d43cdf4`) — `PROJECT_SUMMARY.md`/`docs/release-play-store.md` working-tree diff dari agen paralel belum di-commit, sengaja dibiarkan.
-- Commit submodule (8 hardening + 6 file admin pemulihan) + pointer di repo utama; advisor re-run + regression runtime. Detail: [plan](../plans/2026-08-30-security-remediation-plan.md) & entry 2026-08-30 di bawah.
+- ~~Commit submodule (8 hardening + 6 file admin pemulihan)~~ **DONE 2026-09-23** (submodule `8c16478`, pushed) — 15 migration SQL yang sudah ter-apply di remote kini tracked; verifikasi `migration list` MCP cocok 15/15 versi+nama. Sisa: **bump pointer di repo utama** + advisor re-run + regression runtime. Detail: [plan](../plans/2026-08-30-security-remediation-plan.md) & entry 2026-08-30 di bawah.
 - Verifikasi lapangan fix scan banner ad di device user lama (cold start → banner scan terload / pulih via watchdog). Commit `7995f24` sudah di-push. Detail: [plan](../plans/2026-09-03-scan-banner-ad-rca-fix.md).
 - **Pre-existing test failure (date-rot):** `history_screen_test.dart` "previous month navigates; next is disabled at current month" hardcode "Pengeluaran Agustus 2026" (ditulis 2026-08-30) — gagal mulai September 2026. Perbaikan terpisah.
 - `PROJECT_MEMORY.md` has a duplicate `## 2026-08-04` entry and is untracked — clean up when committing.
@@ -51,6 +55,8 @@
 
 ## Recent Entries
 
+- [2026-11-16/shippable-improvements-sprint.md](2026-11-16/105600-shippable-improvements-sprint.md)
+- [2026-09-22/supabase-publishable-secret-key-migration.md](2026-09-22/235434-supabase-publishable-secret-key-migration.md)
 - [2026-09-22/landing-publishable-key-migration-predeploy-audit.md](2026-09-22/092400-landing-publishable-key-migration-predeploy-audit.md)
 - [2026-09-21/supabase-cli-token-helper.md](2026-09-21/174317-supabase-cli-token-helper.md)
 - [2026-09-21/release-v0-36-1.md](2026-09-21/173100-release-v0-36-1.md)

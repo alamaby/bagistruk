@@ -63,18 +63,13 @@ class HistoryListNotifier extends _$HistoryListNotifier {
       initialFailure: null,
       loadMoreFailure: null,
     );
-    final success = await _fetchPage(
+    final failure = await _fetchPage(
       cursor: null,
       append: false,
       requestId: requestId,
     );
     if (requestId != _firstPageRequestId) return;
-    state = state.copyWith(
-      isLoadingInitial: false,
-      initialFailure: success
-          ? null
-          : const Failure.unknown('Initial load failed', null),
-    );
+    state = state.copyWith(isLoadingInitial: false, initialFailure: failure);
   }
 
   Future<void> refresh() async {
@@ -84,14 +79,14 @@ class HistoryListNotifier extends _$HistoryListNotifier {
       initialFailure: null,
       loadMoreFailure: null,
     );
-    final success = await _fetchPage(
+    final failure = await _fetchPage(
       cursor: null,
       append: false,
       requestId: requestId,
     );
     if (requestId != _firstPageRequestId) return;
     state = state.copyWith(isLoadingInitial: false);
-    if (success) {
+    if (failure == null) {
       ref.invalidate(monthlySpendingInsightProvider);
     }
   }
@@ -105,18 +100,13 @@ class HistoryListNotifier extends _$HistoryListNotifier {
     }
     final generation = _firstPageRequestId;
     state = state.copyWith(isLoadingMore: true, loadMoreFailure: null);
-    final success = await _fetchPage(
+    final failure = await _fetchPage(
       cursor: state.nextCursor!,
       append: true,
       requestId: generation,
     );
     if (generation != _firstPageRequestId) return;
-    state = state.copyWith(
-      isLoadingMore: false,
-      loadMoreFailure: success
-          ? null
-          : const Failure.unknown('Load more failed', null),
-    );
+    state = state.copyWith(isLoadingMore: false, loadMoreFailure: failure);
   }
 
   /// Deletes a bill. Returns `true` on success, `false` when sign-in or the
@@ -167,7 +157,10 @@ class HistoryListNotifier extends _$HistoryListNotifier {
     }
   }
 
-  Future<bool> _fetchPage({
+  /// Loads one page. Returns the real [Failure] from the repository (or null
+  /// on success) so the UI can distinguish "no connection" from "server error"
+  /// instead of showing one generic message for every failure mode.
+  Future<Failure?> _fetchPage({
     required HistoryCursor? cursor,
     required bool append,
     int? requestId,
@@ -184,7 +177,7 @@ class HistoryListNotifier extends _$HistoryListNotifier {
     if (historyDays <= 0) {
       _lastSummary = null;
       state = state.copyWith(items: [], hasMore: false, summary: null);
-      return true;
+      return null;
     }
 
     final createdAfter = PlusFeatureLimits.historyCutoff(
@@ -193,7 +186,7 @@ class HistoryListNotifier extends _$HistoryListNotifier {
     );
     if (createdAfter == null) {
       state = state.copyWith(items: [], hasMore: false);
-      return true;
+      return null;
     }
 
     final availableCurrencies =
@@ -216,8 +209,8 @@ class HistoryListNotifier extends _$HistoryListNotifier {
       category: normalized.category,
     );
 
-    if (result is ResultFailure) return false;
-    if (requestId != null && requestId != _firstPageRequestId) return true;
+    if (result case ResultFailure(:final failure)) return failure;
+    if (requestId != null && requestId != _firstPageRequestId) return null;
 
     final data = (result as Success<HistoryBillPage>).data;
     final existingIds = append
@@ -237,7 +230,7 @@ class HistoryListNotifier extends _$HistoryListNotifier {
       await _updateSummary(requestId: requestId);
     }
 
-    return true;
+    return null;
   }
 
   static String _sortValue(HistorySort sort) => sort.name;

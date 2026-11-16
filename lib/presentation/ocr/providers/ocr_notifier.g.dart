@@ -41,7 +41,7 @@ final class OcrNotifierProvider
   }
 }
 
-String _$ocrNotifierHash() => r'4cf585efd665ab1e5cebb142a47e880c19eefaad';
+String _$ocrNotifierHash() => r'6119827daf9733edf4db51ae66c36e7e1530bdf2';
 
 abstract class _$OcrNotifier extends $Notifier<OcrState> {
   OcrState build();

@@ -376,6 +376,9 @@
   },
   "deleteBillSuccess": "Bill moved to Deleted bills.",
   "errorGeneric": "Something went wrong. Please try again.",
+  "historyErrorNetwork": "No internet connection. Check your network and try again.",
+  "historyErrorAuth": "Your session has expired. Please sign in again.",
+  "historyErrorServer": "Couldn't load your history from the server. Try again in a moment.",
   "authErrorNetwork": "No internet connection. Try again when the network is stable.",
   "authErrorServer": "Server issue: {message}. Try again shortly.",
   "@authErrorServer": {
@@ -680,6 +683,7 @@
   "billReviewTitleRequired": "Title cannot be empty.",
   "billReviewItemsRequired": "Add at least one item.",
   "billReviewInvalidItem": "Check the name, price, and quantity for every item.",
+  "billReviewInvalidAmount": "Enter a valid amount.",
   "billReviewSaveBillFailed": "Could not save bill: {message}",
   "@billReviewSaveBillFailed": {
     "placeholders": {
@@ -1109,6 +1113,9 @@
     }
   },
   "billDetailParticipantPhoneHint": "Phone (optional)",
+  "appUnexpectedErrorTitle": "Something went wrong",
+  "appUnexpectedErrorBody": "This screen couldn't be displayed. Your saved data is safe.",
+  "appUnexpectedErrorAction": "Close and reopen the app to continue.",
   "appInitErrorTitle": "BagiStruk failed to start",
   "appInitErrorRetryHint": "Check your internet connection, then reopen the app. If the issue persists, check the .env file and Supabase settings.",
   "appInitErrorEnvLoad": "Failed to load configuration (.env): {message}",

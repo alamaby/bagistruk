@@ -41,7 +41,7 @@ final class ScanDraftNotifierProvider
   }
 }
 
-String _$scanDraftNotifierHash() => r'b61480278c9d13e9a10d96fdee95e4635a7a7479';
+String _$scanDraftNotifierHash() => r'98e609ba776dc73e98952798a6950ebf5d7e13ef';
 
 abstract class _$ScanDraftNotifier extends $Notifier<ScanDraftState> {
   ScanDraftState build();

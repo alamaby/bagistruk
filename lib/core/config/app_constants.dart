@@ -37,6 +37,30 @@ class AppConstants {
   /// cost without improving extraction accuracy in our spike tests.
   static const int ocrMaxImageEdgePx = 1600;
 
+  /// Long-edge cap passed to the platform picker. The picker downsamples the
+  /// original file before `ImageCodec` ever decodes it, so a 12 MP photo is
+  /// stored as ≤2048px (~16 MB RGBA instead of ~48 MB). The codec still
+  /// trims to [ocrMaxImageEdgePx] afterwards for token cost.
+  static const double ocrMaxImagePickEdgePx = 2048;
+
+  /// How many images the upload pipeline decodes/encodes at once. Two keeps
+  /// the CPU busy without holding more than two full-resolution bitmaps in
+  /// memory, which is what caused OOM kills on low-RAM devices at 10 photos.
+  static const int ocrEncodeConcurrency = 2;
+
+  /// Server-side `OCR_MAX_TOTAL_IMAGE_BYTES` (20 MB decoded). Checked client
+  /// side before `functions.invoke` so an oversized payload fails fast with
+  /// the same 413 the UI already maps to "photos too large".
+  static const int ocrMaxTotalImageBytes = 20 * 1024 * 1024;
+
+  /// Hard deadline for one OCR round-trip. The Edge Function may wait on two
+  /// LLM providers, so this is intentionally longer than PostgREST's timeout.
+  static const Duration ocrRequestTimeout = Duration(seconds: 120);
+
+  /// Per-attempt PostgREST deadline. Bounded so a dead network surfaces as a
+  /// retryable error instead of an endless spinner.
+  static const Duration postgrestRequestTimeout = Duration(seconds: 20);
+
   /// Owner-side share-link UI kill switch. Kept `false` while link
   /// creation/copy is unstable; the public `/share/:token` route stays so
   /// already-shared links keep resolving.

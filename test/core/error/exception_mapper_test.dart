@@ -94,6 +94,16 @@ void main() {
       expect((failure as NetworkFailure).message, 'Request timed out');
     });
 
+    test('RequestAbortedException (OCR deadline) maps to Failure.network', () async {
+      final result = await guardAsync(() async {
+        throw RequestAbortedException();
+      });
+      expect(result, isA<ResultFailure<int>>());
+      final failure = (result as ResultFailure<int>).failure;
+      expect(failure, isA<NetworkFailure>());
+      expect((failure as NetworkFailure).message, contains('aborted'));
+    });
+
     test('FormatException maps to Failure.parsing', () async {
       final result = await guardAsync(() async {
         throw FormatException('bad json');

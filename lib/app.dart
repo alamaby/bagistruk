@@ -6,6 +6,7 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:image_picker/image_picker.dart';
 
 import 'core/config/app_constants.dart';
+import 'core/error/global_error_handler.dart';
 import 'core/router/app_router.dart';
 import 'core/router/routes.dart';
 import 'core/theme/app_theme.dart';
@@ -140,6 +141,7 @@ class _BagiStrukAppState extends ConsumerState<BagiStrukApp>
         final themeMode = ref.watch(themeModePrefProvider);
         return MaterialApp.router(
           title: 'BagiStruk',
+          scaffoldMessengerKey: appScaffoldMessengerKey,
           debugShowCheckedModeBanner: false,
           theme: AppTheme.light,
           darkTheme: AppTheme.dark,

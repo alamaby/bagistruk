@@ -4,7 +4,6 @@
 
 // ignore_for_file: no_leading_underscores_for_library_prefixes
 import 'dart:async' as _i7;
-import 'dart:typed_data' as _i14;
 
 import 'package:bagistruk/core/error/result.dart' as _i8;
 import 'package:bagistruk/data/datasources/bill_remote_datasource.dart' as _i6;
@@ -16,6 +15,7 @@ import 'package:bagistruk/data/dtos/item_dto.dart' as _i10;
 import 'package:bagistruk/data/dtos/ocr_response_dto.dart' as _i13;
 import 'package:bagistruk/data/dtos/participant_dto.dart' as _i5;
 import 'package:bagistruk/data/services/ocr_service.dart' as _i12;
+import 'package:bagistruk/domain/repositories/i_ocr_repository.dart' as _i14;
 import 'package:mockito/mockito.dart' as _i1;
 import 'package:mockito/src/dummies.dart' as _i9;
 
@@ -391,7 +391,7 @@ class MockOCRService extends _i1.Mock implements _i12.OCRService {
 
   @override
   _i7.Future<_i8.Result<_i13.OcrResponseDto>> processReceipt(
-    List<_i14.Uint8List>? imagesBytes, {
+    List<_i14.ReceiptImageLoader>? images, {
     String? hint,
     String? currency,
     Map<String, String>? fingerprintHeaders,
@@ -399,7 +399,7 @@ class MockOCRService extends _i1.Mock implements _i12.OCRService {
       (super.noSuchMethod(
             Invocation.method(
               #processReceipt,
-              [imagesBytes],
+              [images],
               {
                 #hint: hint,
                 #currency: currency,
@@ -411,7 +411,7 @@ class MockOCRService extends _i1.Mock implements _i12.OCRService {
                 this,
                 Invocation.method(
                   #processReceipt,
-                  [imagesBytes],
+                  [images],
                   {
                     #hint: hint,
                     #currency: currency,

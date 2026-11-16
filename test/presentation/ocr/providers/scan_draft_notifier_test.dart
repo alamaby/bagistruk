@@ -134,22 +134,26 @@ void main() {
     });
 
     group('image quality forwarding', () {
-      test('pickFromGallery uses quality 90', () async {
+      test('pickFromGallery uses quality 90 and the 2048px long-edge cap', () async {
         final fake = FakeImagePicker(multiImageResult: []);
         final container = _createContainerWithFake(fake);
         addTearDown(container.dispose);
         final notifier = container.read(scanDraftProvider.notifier);
         await notifier.pickFromGallery();
         expect(fake.lastQuality, 90);
+        expect(fake.lastMaxWidth, 2048);
+        expect(fake.lastMaxHeight, 2048);
       });
 
-      test('pickFromCamera uses quality 90 and source camera', () async {
+      test('pickFromCamera uses quality 90, the cap, and source camera', () async {
         final fake = FakeImagePicker(singleImageResult: null);
         final container = _createContainerWithFake(fake);
         addTearDown(container.dispose);
         final notifier = container.read(scanDraftProvider.notifier);
         await notifier.pickFromCamera();
         expect(fake.lastQuality, 90);
+        expect(fake.lastMaxWidth, 2048);
+        expect(fake.lastMaxHeight, 2048);
         expect(fake.lastSource, ImageSource.camera);
       });
     });
@@ -172,11 +176,19 @@ class FakeImagePicker implements IImagePicker {
   final List<XFile> multiImageResult;
   final XFile? singleImageResult;
   int? lastQuality;
+  double? lastMaxWidth;
+  double? lastMaxHeight;
   ImageSource? lastSource;
 
   @override
-  Future<List<XFile>> pickMultiImage({int? imageQuality}) async {
+  Future<List<XFile>> pickMultiImage({
+    int? imageQuality,
+    double? maxWidth,
+    double? maxHeight,
+  }) async {
     lastQuality = imageQuality;
+    lastMaxWidth = maxWidth;
+    lastMaxHeight = maxHeight;
     return multiImageResult;
   }
 
@@ -184,8 +196,12 @@ class FakeImagePicker implements IImagePicker {
   Future<XFile?> pickImage({
     required ImageSource source,
     int? imageQuality,
+    double? maxWidth,
+    double? maxHeight,
   }) async {
     lastQuality = imageQuality;
+    lastMaxWidth = maxWidth;
+    lastMaxHeight = maxHeight;
     lastSource = source;
     return singleImageResult;
   }

@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:image/image.dart' as img;
@@ -23,16 +22,24 @@ class ImageCodec {
   const ImageCodec._();
 
   /// Decodes [bytes], rescales so the long edge ≤ [AppConstants.ocrMaxImageEdgePx],
-  /// re-encodes as JPEG q85, and returns base64 (no `data:` prefix).
-  static Future<String> downscaleToBase64(Uint8List bytes) {
-    return compute(_downscaleToBase64Sync, bytes);
+  /// re-encodes as JPEG q85, and returns the encoded bytes.
+  static Future<Uint8List> downscaleToJpeg(Uint8List bytes) {
+    return compute(_downscaleToJpegSync, bytes);
   }
 }
 
 /// Top-level so it can be sent to a background isolate without capturing
 /// closure state from the caller.
-String _downscaleToBase64Sync(Uint8List bytes) {
-  final decoded = img.decodeImage(bytes);
+Uint8List _downscaleToJpegSync(Uint8List bytes) {
+  img.Image? decoded;
+  try {
+    decoded = img.decodeImage(bytes);
+  } catch (_) {
+    // `package:image` sometimes throws RangeError/ArgumentError on truncated
+    // files instead of returning null. Normalize both paths to one failure
+    // type so the caller can show a clean "unsupported photo" message.
+    throw const FormatException('Unsupported or corrupt image bytes');
+  }
   if (decoded == null) {
     throw const FormatException('Unsupported or corrupt image bytes');
   }
@@ -51,6 +58,5 @@ String _downscaleToBase64Sync(Uint8List bytes) {
               : null,
           interpolation: img.Interpolation.average,
         );
-  final encoded = img.encodeJpg(resized, quality: 85);
-  return base64Encode(encoded);
+  return img.encodeJpg(resized, quality: 85);
 }

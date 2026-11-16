@@ -12,6 +12,7 @@ import '../../../core/router/routes.dart';
 import '../../../data/providers.dart';
 import '../../../data/services/device_fingerprint_service.dart';
 import '../../../domain/entities/ocr_result.dart';
+import '../../../domain/repositories/i_ocr_repository.dart';
 import '../../../l10n/generated/app_l10n.dart';
 import '../../../core/ads/ad_config.dart';
 import '../../ads/widgets/banner_ad_widget.dart';
@@ -236,7 +237,12 @@ class _ReceiptCaptureScreenState extends ConsumerState<ReceiptCaptureScreen> {
         );
         return;
       }
-      final bytes = await Future.wait(draft.map((f) => f.readAsBytes()));
+      // Hand the pipeline lazy readers, not eagerly-read bytes: it pulls one
+      // file at a time under its concurrency cap, so ten photos never sit in
+      // memory simultaneously.
+      final images = draft
+          .map<ReceiptImageLoader>((f) => f.readAsBytes)
+          .toList(growable: false);
       // Build the device fingerprint payload up front so the user pays the
       // Android plugin round-trip once per scan rather than during the
       // hot path below. MediaQuery is read here while the screen is still
@@ -255,7 +261,7 @@ class _ReceiptCaptureScreenState extends ConsumerState<ReceiptCaptureScreen> {
       await ref
           .read(ocrProvider.notifier)
           .process(
-            bytes,
+            images,
             currency: currency,
             fingerprintHeaders: fingerprintHeaders,
           );

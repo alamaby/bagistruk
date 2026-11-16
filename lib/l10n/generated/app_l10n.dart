@@ -1205,6 +1205,24 @@ abstract class AppL10n {
   /// **'Terjadi kesalahan. Coba lagi.'**
   String get errorGeneric;
 
+  /// No description provided for @historyErrorNetwork.
+  ///
+  /// In id, this message translates to:
+  /// **'Tidak ada koneksi internet. Periksa jaringan lalu coba lagi.'**
+  String get historyErrorNetwork;
+
+  /// No description provided for @historyErrorAuth.
+  ///
+  /// In id, this message translates to:
+  /// **'Sesi kamu sudah berakhir. Silakan masuk lagi.'**
+  String get historyErrorAuth;
+
+  /// No description provided for @historyErrorServer.
+  ///
+  /// In id, this message translates to:
+  /// **'Riwayat gagal dimuat dari server. Coba lagi sebentar lagi.'**
+  String get historyErrorServer;
+
   /// No description provided for @authErrorNetwork.
   ///
   /// In id, this message translates to:
@@ -2188,6 +2206,12 @@ abstract class AppL10n {
   /// In id, this message translates to:
   /// **'Periksa nama, harga, dan qty setiap item.'**
   String get billReviewInvalidItem;
+
+  /// No description provided for @billReviewInvalidAmount.
+  ///
+  /// In id, this message translates to:
+  /// **'Masukkan nominal yang valid.'**
+  String get billReviewInvalidAmount;
 
   /// No description provided for @billReviewSaveBillFailed.
   ///
@@ -3238,6 +3262,24 @@ abstract class AppL10n {
   /// In id, this message translates to:
   /// **'Telepon (opsional)'**
   String get billDetailParticipantPhoneHint;
+
+  /// No description provided for @appUnexpectedErrorTitle.
+  ///
+  /// In id, this message translates to:
+  /// **'Terjadi kesalahan'**
+  String get appUnexpectedErrorTitle;
+
+  /// No description provided for @appUnexpectedErrorBody.
+  ///
+  /// In id, this message translates to:
+  /// **'Layar ini gagal ditampilkan. Data yang tersimpan tetap aman.'**
+  String get appUnexpectedErrorBody;
+
+  /// No description provided for @appUnexpectedErrorAction.
+  ///
+  /// In id, this message translates to:
+  /// **'Tutup lalu buka lagi aplikasinya.'**
+  String get appUnexpectedErrorAction;
 
   /// No description provided for @appInitErrorTitle.
   ///

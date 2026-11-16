@@ -4,7 +4,6 @@
 
 // ignore_for_file: no_leading_underscores_for_library_prefixes
 import 'dart:async' as _i3;
-import 'dart:typed_data' as _i14;
 
 import 'package:bagistruk/core/error/result.dart' as _i5;
 import 'package:bagistruk/domain/entities/auth_snapshot.dart' as _i4;
@@ -600,7 +599,7 @@ class MockIOCRRepository extends _i1.Mock implements _i12.IOCRRepository {
 
   @override
   _i3.Future<_i5.Result<_i13.OcrResult>> processReceipt(
-    List<_i14.Uint8List>? imagesBytes, {
+    List<_i12.ReceiptImageLoader>? images, {
     String? hint,
     String? currency,
     Map<String, String>? fingerprintHeaders,
@@ -608,7 +607,7 @@ class MockIOCRRepository extends _i1.Mock implements _i12.IOCRRepository {
       (super.noSuchMethod(
             Invocation.method(
               #processReceipt,
-              [imagesBytes],
+              [images],
               {
                 #hint: hint,
                 #currency: currency,
@@ -620,7 +619,7 @@ class MockIOCRRepository extends _i1.Mock implements _i12.IOCRRepository {
                 this,
                 Invocation.method(
                   #processReceipt,
-                  [imagesBytes],
+                  [images],
                   {
                     #hint: hint,
                     #currency: currency,

@@ -240,12 +240,18 @@ void main() {
 
 class _FakeImagePicker implements IImagePicker {
   @override
-  Future<List<XFile>> pickMultiImage({int? imageQuality}) async => [];
+  Future<List<XFile>> pickMultiImage({
+    int? imageQuality,
+    double? maxWidth,
+    double? maxHeight,
+  }) async => [];
 
   @override
   Future<XFile?> pickImage({
     required ImageSource source,
     int? imageQuality,
+    double? maxWidth,
+    double? maxHeight,
   }) async => null;
 }
 

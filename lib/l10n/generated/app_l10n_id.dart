@@ -654,6 +654,18 @@ class AppL10nId extends AppL10n {
   String get errorGeneric => 'Terjadi kesalahan. Coba lagi.';
 
   @override
+  String get historyErrorNetwork =>
+      'Tidak ada koneksi internet. Periksa jaringan lalu coba lagi.';
+
+  @override
+  String get historyErrorAuth =>
+      'Sesi kamu sudah berakhir. Silakan masuk lagi.';
+
+  @override
+  String get historyErrorServer =>
+      'Riwayat gagal dimuat dari server. Coba lagi sebentar lagi.';
+
+  @override
   String get authErrorNetwork =>
       'Tidak ada koneksi internet. Coba lagi setelah jaringan stabil.';
 
@@ -1202,6 +1214,9 @@ class AppL10nId extends AppL10n {
   @override
   String get billReviewInvalidItem =>
       'Periksa nama, harga, dan qty setiap item.';
+
+  @override
+  String get billReviewInvalidAmount => 'Masukkan nominal yang valid.';
 
   @override
   String billReviewSaveBillFailed(String message) {
@@ -1812,6 +1827,16 @@ class AppL10nId extends AppL10n {
 
   @override
   String get billDetailParticipantPhoneHint => 'Telepon (opsional)';
+
+  @override
+  String get appUnexpectedErrorTitle => 'Terjadi kesalahan';
+
+  @override
+  String get appUnexpectedErrorBody =>
+      'Layar ini gagal ditampilkan. Data yang tersimpan tetap aman.';
+
+  @override
+  String get appUnexpectedErrorAction => 'Tutup lalu buka lagi aplikasinya.';
 
   @override
   String get appInitErrorTitle => 'BagiStruk gagal dimulai';

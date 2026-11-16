@@ -854,7 +854,12 @@ void main() {
 
       expect(find.textContaining('Menampilkan'), findsNothing);
       expect(find.textContaining('dari'), findsNothing);
-      expect(find.text('Terjadi kesalahan. Coba lagi.'), findsOneWidget);
+      // A NetworkFailure gets the connectivity-specific copy, not the
+      // generic fallback — offline users need different recovery steps.
+      expect(
+        find.text('Tidak ada koneksi internet. Periksa jaringan lalu coba lagi.'),
+        findsOneWidget,
+      );
 
       await tester.pumpWidget(const SizedBox.shrink());
     });

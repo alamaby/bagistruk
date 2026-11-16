@@ -4,13 +4,12 @@
 
 // ignore_for_file: no_leading_underscores_for_library_prefixes
 import 'dart:async' as _i3;
-import 'dart:typed_data' as _i6;
 
 import 'package:bagistruk/core/error/result.dart' as _i4;
 import 'package:bagistruk/domain/entities/ocr_result.dart' as _i5;
 import 'package:bagistruk/domain/repositories/i_ocr_repository.dart' as _i2;
 import 'package:mockito/mockito.dart' as _i1;
-import 'package:mockito/src/dummies.dart' as _i7;
+import 'package:mockito/src/dummies.dart' as _i6;
 
 // ignore_for_file: type=lint
 // ignore_for_file: avoid_redundant_argument_values
@@ -37,7 +36,7 @@ class MockIOCRRepository extends _i1.Mock implements _i2.IOCRRepository {
 
   @override
   _i3.Future<_i4.Result<_i5.OcrResult>> processReceipt(
-    List<_i6.Uint8List>? imagesBytes, {
+    List<_i2.ReceiptImageLoader>? images, {
     String? hint,
     String? currency,
     Map<String, String>? fingerprintHeaders,
@@ -45,7 +44,7 @@ class MockIOCRRepository extends _i1.Mock implements _i2.IOCRRepository {
       (super.noSuchMethod(
             Invocation.method(
               #processReceipt,
-              [imagesBytes],
+              [images],
               {
                 #hint: hint,
                 #currency: currency,
@@ -53,11 +52,11 @@ class MockIOCRRepository extends _i1.Mock implements _i2.IOCRRepository {
               },
             ),
             returnValue: _i3.Future<_i4.Result<_i5.OcrResult>>.value(
-              _i7.dummyValue<_i4.Result<_i5.OcrResult>>(
+              _i6.dummyValue<_i4.Result<_i5.OcrResult>>(
                 this,
                 Invocation.method(
                   #processReceipt,
-                  [imagesBytes],
+                  [images],
                   {
                     #hint: hint,
                     #currency: currency,

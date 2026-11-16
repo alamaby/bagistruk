@@ -1,5 +1,3 @@
-import 'dart:typed_data';
-
 import '../../core/error/result.dart';
 import '../../domain/entities/ocr_result.dart';
 import '../../domain/repositories/i_ocr_repository.dart';
@@ -11,13 +9,13 @@ class OcrRepositoryImpl implements IOCRRepository {
 
   @override
   Future<Result<OcrResult>> processReceipt(
-    List<Uint8List> imagesBytes, {
+    List<ReceiptImageLoader> images, {
     String? hint,
     String? currency,
     Map<String, String>? fingerprintHeaders,
   }) async {
     final res = await _service.processReceipt(
-      imagesBytes,
+      images,
       hint: hint,
       currency: currency,
       fingerprintHeaders: fingerprintHeaders,

@@ -2,6 +2,7 @@ import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
+import '../../../core/config/app_constants.dart';
 import '../../../data/providers.dart';
 import '../../../data/services/image_picker_wrapper.dart';
 
@@ -24,6 +25,11 @@ sealed class ScanDraftState with _$ScanDraftState {
 class ScanDraftNotifier extends _$ScanDraftNotifier {
   static const _imageQuality = 90;
 
+  /// Picker-side long-edge cap. The platform plugin downsamples before the
+  /// file reaches Dart, keeping the OCR pipeline's peak memory bounded even
+  /// when the user picks 10 full-resolution camera photos.
+  static const _maxImageEdge = AppConstants.ocrMaxImagePickEdgePx;
+
   /// M4/F14.3 client mirror of the Edge Function `OCR_MAX_IMAGES` guard.
   /// Enforced at every draft entry point (gallery, camera, share-in) so an
   /// over-cap draft can never reach the network — the server 413 becomes a
@@ -42,7 +48,11 @@ class ScanDraftNotifier extends _$ScanDraftNotifier {
   /// Picks from gallery, keeping only what fits under [maxImages].
   /// Returns the number of picked photos dropped by the cap (0 = all kept).
   Future<int> pickFromGallery() async {
-    final picked = await _picker.pickMultiImage(imageQuality: _imageQuality);
+    final picked = await _picker.pickMultiImage(
+      imageQuality: _imageQuality,
+      maxWidth: _maxImageEdge,
+      maxHeight: _maxImageEdge,
+    );
     if (picked.isEmpty) return 0;
     final room = maxImages - state.images.length;
     if (room <= 0) return picked.length;
@@ -58,6 +68,8 @@ class ScanDraftNotifier extends _$ScanDraftNotifier {
     final shot = await _picker.pickImage(
       source: ImageSource.camera,
       imageQuality: _imageQuality,
+      maxWidth: _maxImageEdge,
+      maxHeight: _maxImageEdge,
     );
     if (shot != null) {
       state = ScanDraftState(images: [...state.images, shot]);

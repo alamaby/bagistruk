@@ -26,6 +26,12 @@ Future<Result<T>> guardAsync<T>(Future<T> Function() body) async {
         message: e.details?.toString() ?? 'Edge function error',
       ),
     );
+  } on RequestAbortedException catch (e) {
+    // Raised by `functions.invoke(abortSignal: ...)` when the OCR deadline
+    // fires. From the user's perspective this is a stalled connection, so it
+    // gets the same treatment as a socket failure (retryable network error)
+    // rather than falling through to Failure.unknown.
+    return Result.failure(Failure.network(e.message));
   } on SocketException catch (e) {
     return Result.failure(Failure.network(e.message));
   } on TimeoutException catch (e) {

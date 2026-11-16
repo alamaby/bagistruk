@@ -1,5 +1,3 @@
-import 'dart:typed_data';
-
 import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
@@ -7,6 +5,7 @@ import '../../../core/error/failure.dart';
 import '../../../core/error/result.dart';
 import '../../../data/providers.dart';
 import '../../../domain/entities/ocr_result.dart';
+import '../../../domain/repositories/i_ocr_repository.dart';
 
 part 'ocr_notifier.freezed.dart';
 part 'ocr_notifier.g.dart';
@@ -28,7 +27,7 @@ class OcrNotifier extends _$OcrNotifier {
   OcrState build() => const OcrState.idle();
 
   Future<void> process(
-    List<Uint8List> images, {
+    List<ReceiptImageLoader> images, {
     String? hint,
     String? currency,
     Map<String, String>? fingerprintHeaders,

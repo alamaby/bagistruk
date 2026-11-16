@@ -1,5 +1,6 @@
 import 'package:bagistruk/domain/entities/assignment.dart';
 import 'package:bagistruk/domain/entities/item.dart';
+import 'package:bagistruk/domain/entities/participant.dart';
 import 'package:bagistruk/domain/services/bill_calculator.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -248,6 +249,174 @@ void main() {
         expect(v, equals(v.roundToDouble()), reason: 'IDR must be integer');
       }
       expect(owed.values.fold<double>(0, (a, b) => a + b), equals(25000.0));
+    });
+  });
+
+  group('BillCalculator.calculateBreakdown', () {
+    Participant participant(String id) =>
+        Participant(id: id, billId: 'b', name: id);
+
+    test('allocates extras proportionally to each participant', () {
+      final breakdown = calc.calculateBreakdown(
+        items: const [
+          Item(id: 'i1', billId: 'b', name: 'Wine', price: 80, qty: 1),
+          Item(id: 'i2', billId: 'b', name: 'Water', price: 20, qty: 1),
+        ],
+        assignments: const [
+          Assignment(id: 'a1', itemId: 'i1', participantId: 'alice'),
+          Assignment(id: 'a2', itemId: 'i2', participantId: 'bob'),
+        ],
+        participants: [participant('alice'), participant('bob')],
+        tax: 10,
+        service: 5,
+        totalAmount: 115,
+        currencyCode: 'USD',
+      );
+
+      expect(breakdown, hasLength(2));
+      expect(breakdown[0].subtotal, 80);
+      expect(breakdown[0].tax, 8);
+      expect(breakdown[0].service, 4);
+      expect(breakdown[0].total, 92);
+      expect(breakdown[1].subtotal, 20);
+      expect(breakdown[1].tax, 2);
+      expect(breakdown[1].service, 1);
+      expect(breakdown[1].total, 23);
+    });
+
+    test('honors shareWeight 2:1 for a shared item', () {
+      final breakdown = calc.calculateBreakdown(
+        items: const [
+          Item(id: 'i1', billId: 'b', name: 'Steak', price: 90, qty: 1),
+        ],
+        assignments: const [
+          Assignment(
+            id: 'a1',
+            itemId: 'i1',
+            participantId: 'alice',
+            shareWeight: 2,
+          ),
+          Assignment(id: 'a2', itemId: 'i1', participantId: 'bob'),
+        ],
+        participants: [participant('alice'), participant('bob')],
+        tax: 0,
+        service: 0,
+        totalAmount: 90,
+        currencyCode: 'USD',
+      );
+
+      expect(breakdown[0].subtotal, 60);
+      expect(breakdown[1].subtotal, 30);
+    });
+
+    test('splits zero weights equally instead of dropping the item', () {
+      final breakdown = calc.calculateBreakdown(
+        items: const [
+          Item(id: 'i1', billId: 'b', name: 'Combo', price: 30000, qty: 1),
+        ],
+        assignments: const [
+          Assignment(
+            id: 'a1',
+            itemId: 'i1',
+            participantId: 'a',
+            shareWeight: 0,
+          ),
+          Assignment(
+            id: 'a2',
+            itemId: 'i1',
+            participantId: 'b',
+            shareWeight: 0,
+          ),
+        ],
+        participants: [participant('a'), participant('b')],
+        tax: 0,
+        service: 0,
+        totalAmount: 30000,
+        currencyCode: 'IDR',
+      );
+
+      expect(breakdown[0].total, 15000);
+      expect(breakdown[1].total, 15000);
+    });
+
+    test('absorbs rounding drift on the last positive participant', () {
+      final breakdown = calc.calculateBreakdown(
+        items: const [
+          Item(id: 'i1', billId: 'b', name: 'Combo', price: 100, qty: 1),
+        ],
+        assignments: const [
+          Assignment(id: 'a1', itemId: 'i1', participantId: 'a'),
+          Assignment(id: 'a2', itemId: 'i1', participantId: 'b'),
+          Assignment(id: 'a3', itemId: 'i1', participantId: 'c'),
+        ],
+        participants: [
+          participant('a'),
+          participant('b'),
+          participant('c'),
+        ],
+        tax: 10,
+        service: 0,
+        totalAmount: 110,
+        currencyCode: 'USD',
+      );
+
+      final summed = breakdown.fold<double>(0, (s, b) => s + b.total);
+      expect(summed, closeTo(110, 0.0001));
+      for (final b in breakdown) {
+        expect(b.total, anyOf(36.66, 36.67, 36.68));
+      }
+    });
+
+    test('keeps totals short of the bill when an item is unassigned', () {
+      final breakdown = calc.calculateBreakdown(
+        items: const [
+          Item(id: 'i1', billId: 'b', name: 'A', price: 100, qty: 1),
+          Item(id: 'i2', billId: 'b', name: 'B', price: 25, qty: 1),
+        ],
+        assignments: const [
+          Assignment(id: 'a1', itemId: 'i1', participantId: 'p1'),
+        ],
+        participants: [participant('p1')],
+        tax: 0,
+        service: 0,
+        totalAmount: 125,
+        currencyCode: 'IDR',
+      );
+
+      expect(breakdown.single.subtotal, 100);
+      expect(breakdown.single.total, 100);
+    });
+
+    test('IDR rounds every field to whole rupiah', () {
+      final breakdown = calc.calculateBreakdown(
+        items: const [
+          Item(id: 'i1', billId: 'b', name: 'Paket', price: 100000, qty: 1),
+        ],
+        assignments: const [
+          Assignment(id: 'a1', itemId: 'i1', participantId: 'a'),
+          Assignment(id: 'a2', itemId: 'i1', participantId: 'b'),
+          Assignment(id: 'a3', itemId: 'i1', participantId: 'c'),
+        ],
+        participants: [
+          participant('a'),
+          participant('b'),
+          participant('c'),
+        ],
+        tax: 10000,
+        service: 0,
+        totalAmount: 110000,
+        currencyCode: 'IDR',
+      );
+
+      for (final b in breakdown) {
+        expect(b.subtotal, equals(b.subtotal.roundToDouble()));
+        expect(b.tax, equals(b.tax.roundToDouble()));
+        expect(b.total, equals(b.total.roundToDouble()));
+      }
+      expect(
+        breakdown.fold<double>(0, (s, b) => s + b.total),
+        equals(110000),
+      );
     });
   });
 }

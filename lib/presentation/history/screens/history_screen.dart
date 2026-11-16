@@ -29,6 +29,7 @@ import '../../bills/widgets/bill_templates_sheet.dart';
 import '../providers/history_filter_notifier.dart';
 import '../utils/bill_category.dart';
 import '../utils/bill_category_labels.dart';
+import '../utils/history_failure_message.dart';
 import '../widgets/bill_status_badge.dart';
 import '../providers/history_list_notifier.dart';
 import '../providers/history_plus_banner_notifier.dart';
@@ -370,7 +371,10 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                 SliverFillRemaining(
                   hasScrollBody: false,
                   child: _ErrorView(
-                    message: l10n.errorGeneric,
+                    message: historyFailureMessage(
+                      historyState.initialFailure!,
+                      l10n,
+                    ),
                     onRetry: () =>
                         ref.read(historyListProvider.notifier).refresh(),
                   ),
@@ -482,12 +486,32 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                 ),
               if (historyState.loadMoreFailure != null)
                 SliverToBoxAdapter(
-                  child: Center(
-                    child: TextButton.icon(
-                      onPressed: () =>
-                          ref.read(historyListProvider.notifier).loadMore(),
-                      icon: const Icon(Icons.refresh),
-                      label: Text(l10n.retry),
+                  child: Padding(
+                    padding: EdgeInsets.symmetric(
+                      horizontal: 24.w,
+                      vertical: 8.h,
+                    ),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          historyFailureMessage(
+                            historyState.loadMoreFailure!,
+                            l10n,
+                          ),
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontSize: 13.sp,
+                            color: Theme.of(context).colorScheme.error,
+                          ),
+                        ),
+                        TextButton.icon(
+                          onPressed: () =>
+                              ref.read(historyListProvider.notifier).loadMore(),
+                          icon: const Icon(Icons.refresh),
+                          label: Text(l10n.retry),
+                        ),
+                      ],
                     ),
                   ),
                 ),
