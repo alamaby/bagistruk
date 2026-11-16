@@ -389,6 +389,9 @@ terlihat karena semua weight = 1.0, tetapi ini latent bug + drift risk.
 
 ## Progress Log
 
+- 2026-11-16 11:05 — Dirilis sebagai **v0.38.0+94**: `6335e63` (implementasi)
+  + `fefdae4` (bump version), tag `v0.38.0` di-push ke `origin`; workflow
+  release ter-trigger. Smoke test device low-RAM tetap outstanding.
 - 2026-11-16 10:53 — **M1–M5 selesai diimplementasikan** (belum di-commit).
 
   - **M1:** `AppConstants.ocrMaxImagePickEdgePx=2048`, `ocrEncodeConcurrency=2`,

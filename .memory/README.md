@@ -1,11 +1,11 @@
 # Project Memory — BagiStruk
 
-- **Updated:** 2026-11-16 10:56
+- **Updated:** 2026-11-16 11:05
 - **Format version:** 1
 
 ## Current State
 
-- **2026-11-16:** Sprint 5 improvement selesai (belum di-commit): OCR upload dibatasi 2048 px + encode concurrency 2 + preflight 20 MB (`OcrPayloadBuilder`, lazy `ReceiptImageLoader`); parsing uang sadar zero-decimal (`parseMoneyInput`, `12.500` → 12500) dengan error inline; PostgREST timeout 20 s + OCR abort 120 s dan `Failure` asli dipertahankan di history; global error boundary + fallback dependency-free + ARB `appUnexpectedErrorTitle/Body/Action`; `BillCalculator.calculateBreakdown` menjadi satu-satunya split math (honor `shareWeight`) untuk Split & Bill Detail. Verifikasi: `flutter test` 707 passed, analyze 0 error. Sisa: smoke test device low-RAM. Detail: [plan](../plans/2026-11-15-shippable-improvements-sprint.md), [entry](2026-11-16/105600-shippable-improvements-sprint.md).
+- **2026-11-16:** Release **v0.38.0** (build `+94`, commits `6335e63`/`fefdae4`, tag pushed): sprint 5 improvement — OCR upload dibatasi 2048 px + encode concurrency 2 + preflight 20 MB (`OcrPayloadBuilder`, lazy `ReceiptImageLoader`); parsing uang sadar zero-decimal (`parseMoneyInput`, `12.500` → 12500) dengan error inline; PostgREST timeout 20 s + OCR abort 120 s dan `Failure` asli dipertahankan di history; global error boundary + fallback dependency-free + ARB `appUnexpectedErrorTitle/Body/Action`; `BillCalculator.calculateBreakdown` menjadi satu-satunya split math (honor `shareWeight`) untuk Split & Bill Detail. Verifikasi: `flutter test` 707 passed, analyze 0 error. Sisa: smoke test device low-RAM. Detail: [plan](../plans/2026-11-15-shippable-improvements-sprint.md), [entry sprint](2026-11-16/105600-shippable-improvements-sprint.md), [entry rilis](2026-11-16/110500-release-v0-38-0.md).
 
 - **2026-09-22:** Supabase publishable/secret key migration S1–S13 code done + S14 deploy done: `supabase_flutter 2.17.2` + `publishableKey` dengan fallback anon (client), helper `_shared/supabase_keys.ts` + 6 test, 13 fungsi dual-read, 12 fungsi ter-deploy ke project `cxgllbkbcwnqlyjoshsb` (version bump; `sync-disposable` wajib `--no-verify-jwt` — deviasi vs teks plan, terbukti via probe 401 dari kode = `secretKey()` parse OK). Verifikasi: analyze 0 errors, `flutter test` 673 passed, deno suites hijau (1 pre-existing). Sisa operator: dual-APK manual + keepalive. Legacy tetap aktif (S15 dilarang). Detail: [plan](../plans/2026-09-22-supabase-publishable-secret-key-migration-plan.md), [entry](2026-09-22/235434-supabase-publishable-secret-key-migration.md).
 
@@ -55,6 +55,7 @@
 
 ## Recent Entries
 
+- [2026-11-16/release-v0-38-0.md](2026-11-16/110500-release-v0-38-0.md)
 - [2026-11-16/shippable-improvements-sprint.md](2026-11-16/105600-shippable-improvements-sprint.md)
 - [2026-09-22/supabase-publishable-secret-key-migration.md](2026-09-22/235434-supabase-publishable-secret-key-migration.md)
 - [2026-09-22/landing-publishable-key-migration-predeploy-audit.md](2026-09-22/092400-landing-publishable-key-migration-predeploy-audit.md)
