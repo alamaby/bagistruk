@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
@@ -21,9 +19,10 @@ import '../../../l10n/generated/app_l10n.dart';
 import '../../../core/ads/ad_config.dart';
 import '../../../core/ads/ad_service.dart';
 import '../../ads/widgets/banner_ad_widget.dart';
-import '../providers/ad_privacy_options_provider.dart';
 import '../../auth/providers/auth_providers.dart';
+import '../../billing/providers/google_play_purchase_coordinator.dart';
 import '../../credits/providers/ocr_credit_status_provider.dart';
+import '../providers/ad_privacy_options_provider.dart';
 import '../../shared/widgets/plus_info_icon.dart';
 import '../providers/profile_notifier.dart';
 import '../providers/settings_actions.dart';
@@ -690,26 +689,14 @@ class _BillingSection extends ConsumerStatefulWidget {
 }
 
 class _BillingSectionState extends ConsumerState<_BillingSection> {
-  StreamSubscription<List<PurchaseDetails>>? _purchaseSub;
   List<ProductDetails> _products = const [];
   bool _loading = true;
-  String? _processingProductId;
-  bool _restoring = false;
-  String? _globalMessage;
-  final Map<String, String> _rowMessage = {};
+  String? _loadError;
 
   @override
   void initState() {
     super.initState();
-    final billing = ref.read(googlePlayBillingServiceProvider);
-    _purchaseSub = billing.purchaseStream.listen(_handlePurchases);
     WidgetsBinding.instance.addPostFrameCallback((_) => _loadProducts());
-  }
-
-  @override
-  void dispose() {
-    _purchaseSub?.cancel();
-    super.dispose();
   }
 
   @override
@@ -726,6 +713,16 @@ class _BillingSectionState extends ConsumerState<_BillingSection> {
       );
     }
 
+    final billingState = ref.watch(googlePlayPurchaseCoordinatorProvider);
+    final coordinatorFeedback = billingState.globalFeedback;
+    final globalMessage = coordinatorFeedback != null
+        ? _feedbackText(l10n, coordinatorFeedback)
+        : _loadError;
+    final rowMessages = <String, String>{
+      for (final entry in billingState.rowFeedback.entries)
+        entry.key: _feedbackText(l10n, entry.value),
+    };
+
     final plus = _product(GooglePlayBillingCatalog.plusMonthly.id);
     final packs = _purchasableCreditPacks();
 
@@ -738,8 +735,8 @@ class _BillingSectionState extends ConsumerState<_BillingSection> {
             product: plus,
             isPlus: widget.isPlus,
             loading: _loading,
-            busy: _processingProductId != null,
-            message: plus == null ? _globalMessage : null,
+            busy: billingState.processingProductId != null,
+            message: plus == null ? globalMessage : rowMessages[plus.id],
             onSubscribe: plus == null || widget.isPlus
                 ? null
                 : () => _buy(plus),
@@ -750,29 +747,43 @@ class _BillingSectionState extends ConsumerState<_BillingSection> {
             _CreditTopUpCard(
               products: packs,
               loading: _loading,
-              processingId: _processingProductId,
-              rowMessage: _rowMessage,
+              processingId: billingState.processingProductId,
+              rowMessage: rowMessages,
               onBuy: _buy,
             ),
-          ] else if (!_loading && _globalMessage == null)
+          ] else if (!_loading && globalMessage == null)
             const SizedBox.shrink(),
           SizedBox(height: 8.h),
           Align(
             alignment: AlignmentDirectional.centerStart,
             child: TextButton.icon(
               icon: const Icon(Icons.restore_outlined),
-              onPressed: _restoring ? null : _restore,
+              onPressed: billingState.restoring ? null : _restore,
               label: Text(l10n.billingRestorePurchases),
             ),
           ),
-          if (_globalMessage != null && _processingProductId == null) ...[
+          if (globalMessage != null &&
+              billingState.processingProductId == null) ...[
             SizedBox(height: 4.h),
-            Text(_globalMessage!, style: Theme.of(context).textTheme.bodySmall),
+            Text(globalMessage, style: Theme.of(context).textTheme.bodySmall),
           ],
         ],
       ),
     );
   }
+
+  String _feedbackText(AppL10n l10n, BillingFeedback feedback) =>
+      switch (feedback) {
+        BillingFeedback.openingPlay => l10n.billingOpeningPlay,
+        BillingFeedback.purchaseStartFailed => l10n.billingPurchaseStartFailed,
+        BillingFeedback.restoringPurchases => l10n.billingRestoringPurchases,
+        BillingFeedback.restoreFailed => l10n.billingRestoreFailed,
+        BillingFeedback.paymentPending => l10n.billingPaymentPending,
+        BillingFeedback.purchaseFailed => l10n.billingPurchaseFailed,
+        BillingFeedback.purchaseSuccess => l10n.billingPurchaseSuccess,
+        BillingFeedback.verifyFailed => l10n.billingPurchaseVerifyFailed,
+        BillingFeedback.alreadyClaimed => l10n.billingPurchaseAlreadyClaimed,
+      };
 
   List<ProductDetails> _purchasableCreditPacks() {
     final ids = GooglePlayBillingCatalog.creditPacks.map((p) => p.id).toSet();
@@ -790,8 +801,7 @@ class _BillingSectionState extends ConsumerState<_BillingSection> {
     if (!mounted) return;
     setState(() {
       _loading = true;
-      _globalMessage = null;
-      _rowMessage.clear();
+      _loadError = null;
     });
     try {
       final billing = ref.read(googlePlayBillingServiceProvider);
@@ -800,7 +810,7 @@ class _BillingSectionState extends ConsumerState<_BillingSection> {
         if (!mounted) return;
         setState(() {
           _products = const [];
-          _globalMessage = AppL10n.of(context).billingUnavailable;
+          _loadError = AppL10n.of(context).billingUnavailable;
         });
         return;
       }
@@ -812,82 +822,23 @@ class _BillingSectionState extends ConsumerState<_BillingSection> {
     } catch (_) {
       if (!mounted) return;
       setState(
-        () => _globalMessage = AppL10n.of(context).billingProductsLoadFailed,
+        () => _loadError = AppL10n.of(context).billingProductsLoadFailed,
       );
     } finally {
       if (mounted) setState(() => _loading = false);
     }
   }
 
-  // ── Purchase flow helpers ──────────────────────────────────────────
-
-  /// Resolve product ID dari purchase event.
-  /// Android plugin kadang emit cancel/error dengan productID kosong.
-  /// Fallback ke [_processingProductId].
-  String? _eventProductId(PurchaseDetails purchase) {
-    if (purchase.productID.isNotEmpty) return purchase.productID;
-    return _processingProductId;
+  Future<void> _buy(ProductDetails product) {
+    return ref
+        .read(googlePlayPurchaseCoordinatorProvider.notifier)
+        .startPurchase(product);
   }
 
-  /// Apakah event ini milik flow pembelian yang sedang aktif?
-  bool _isActiveProduct(String? productId) {
-    return productId != null && productId == _processingProductId;
-  }
-
-  /// Clear state pembelian aktif untuk [productId].
-  /// Jika [productId] null atau bukan product aktif, no-op.
-  /// Jika [tampilkanPesan] true, simpan pesan di row.
-  /// Jika false, hapus row message.
-  void _clearActivePurchase(String? productId, {String? tampilkanPesan}) {
-    if (productId == null || productId != _processingProductId) return;
-    setState(() {
-      _processingProductId = null;
-      if (tampilkanPesan != null) {
-        _rowMessage[productId] = tampilkanPesan;
-      } else {
-        _rowMessage.remove(productId);
-      }
-    });
-  }
-
-  // ── Buy / Restore / Manage ────────────────────────────────────────
-
-  Future<void> _buy(ProductDetails product) async {
-    setState(() {
-      _processingProductId = product.id;
-      _rowMessage[product.id] = AppL10n.of(context).billingOpeningPlay;
-    });
-    try {
-      final ok = await ref.read(googlePlayBillingServiceProvider).buy(product);
-      if (!mounted) return;
-      if (!ok) {
-        _clearActivePurchase(
-          product.id,
-          tampilkanPesan: AppL10n.of(context).billingPurchaseStartFailed,
-        );
-      }
-    } catch (_) {
-      if (!mounted) return;
-      _clearActivePurchase(
-        product.id,
-        tampilkanPesan: AppL10n.of(context).billingPurchaseStartFailed,
-      );
-    }
-  }
-
-  Future<void> _restore() async {
-    setState(() {
-      _restoring = true;
-      _globalMessage = AppL10n.of(context).billingRestoringPurchases;
-    });
-    try {
-      await ref.read(googlePlayBillingServiceProvider).restorePurchases();
-    } catch (_) {
-      if (!mounted) return;
-      setState(() => _globalMessage = AppL10n.of(context).billingRestoreFailed);
-    } finally {
-      if (mounted) setState(() => _restoring = false);
-    }
+  Future<void> _restore() {
+    return ref
+        .read(googlePlayPurchaseCoordinatorProvider.notifier)
+        .restorePurchases();
   }
 
   Future<void> _openPlaySubscriptions() async {
@@ -902,67 +853,6 @@ class _BillingSectionState extends ConsumerState<_BillingSection> {
       messenger.showSnackBar(
         SnackBar(content: Text(l10n.billingManageOpenFailed)),
       );
-    }
-  }
-
-  // ── Purchase stream handler ────────────────────────────────────────
-
-  Future<void> _handlePurchases(List<PurchaseDetails> purchases) async {
-    for (final purchase in purchases) {
-      if (!mounted) return;
-
-      final productId = _eventProductId(purchase);
-
-      switch (purchase.status) {
-        case PurchaseStatus.pending:
-          if (_isActiveProduct(productId)) {
-            setState(() {
-              _rowMessage[productId!] = AppL10n.of(
-                context,
-              ).billingPaymentPending;
-            });
-          }
-          continue;
-
-        case PurchaseStatus.canceled:
-          _clearActivePurchase(productId);
-          continue;
-
-        case PurchaseStatus.error:
-          _clearActivePurchase(
-            productId,
-            tampilkanPesan: AppL10n.of(context).billingPurchaseFailed,
-          );
-          continue;
-
-        case PurchaseStatus.purchased:
-        case PurchaseStatus.restored:
-          // Hanya proses event milik product aktif.
-          if (!_isActiveProduct(productId)) continue;
-
-          final result = await ref
-              .read(googlePlayBillingServiceProvider)
-              .verifyAndFinish(purchase);
-          if (!mounted) return;
-          switch (result) {
-            case Success<void>():
-              ref.invalidate(ocrCreditStatusProvider);
-              setState(() {
-                _processingProductId = null;
-                if (productId != null) _rowMessage.remove(productId);
-                _globalMessage = AppL10n.of(context).billingPurchaseSuccess;
-              });
-            case ResultFailure<void>():
-              setState(() {
-                _processingProductId = null;
-                if (productId != null) {
-                  _rowMessage[productId] = AppL10n.of(
-                    context,
-                  ).billingPurchaseVerifyFailed;
-                }
-              });
-          }
-      }
     }
   }
 }

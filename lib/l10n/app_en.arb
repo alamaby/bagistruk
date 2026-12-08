@@ -231,6 +231,7 @@
   "billingPurchaseFailed": "Purchase was canceled or failed.",
   "billingPurchaseSuccess": "Purchase processed successfully.",
   "billingPurchaseVerifyFailed": "Purchase could not be verified.",
+  "billingPurchaseAlreadyClaimed": "This purchase is already linked to another BagiStruk account.",
   "changeName": "Change Name",
   "changeNameSheetTitle": "Change Display Name",
   "changeNameHint": "Display name",

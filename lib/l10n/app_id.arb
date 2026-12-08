@@ -231,6 +231,7 @@
   "billingPurchaseFailed": "Pembelian dibatalkan atau gagal.",
   "billingPurchaseSuccess": "Pembelian berhasil diproses.",
   "billingPurchaseVerifyFailed": "Pembelian belum bisa diverifikasi.",
+  "billingPurchaseAlreadyClaimed": "Pembelian ini sudah terhubung ke akun BagiStruk lain.",
   "changeName": "Ubah Nama",
   "changeNameSheetTitle": "Ubah Nama Tampilan",
   "changeNameHint": "Nama tampilan",

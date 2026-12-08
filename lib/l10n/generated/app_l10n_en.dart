@@ -396,6 +396,10 @@ class AppL10nEn extends AppL10n {
   String get billingPurchaseVerifyFailed => 'Purchase could not be verified.';
 
   @override
+  String get billingPurchaseAlreadyClaimed =>
+      'This purchase is already linked to another BagiStruk account.';
+
+  @override
   String get changeName => 'Change Name';
 
   @override

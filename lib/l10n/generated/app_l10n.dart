@@ -749,6 +749,12 @@ abstract class AppL10n {
   /// **'Pembelian belum bisa diverifikasi.'**
   String get billingPurchaseVerifyFailed;
 
+  /// No description provided for @billingPurchaseAlreadyClaimed.
+  ///
+  /// In id, this message translates to:
+  /// **'Pembelian ini sudah terhubung ke akun BagiStruk lain.'**
+  String get billingPurchaseAlreadyClaimed;
+
   /// No description provided for @changeName.
   ///
   /// In id, this message translates to:

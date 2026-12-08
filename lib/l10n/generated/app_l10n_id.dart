@@ -396,6 +396,10 @@ class AppL10nId extends AppL10n {
       'Pembelian belum bisa diverifikasi.';
 
   @override
+  String get billingPurchaseAlreadyClaimed =>
+      'Pembelian ini sudah terhubung ke akun BagiStruk lain.';
+
+  @override
   String get changeName => 'Ubah Nama';
 
   @override

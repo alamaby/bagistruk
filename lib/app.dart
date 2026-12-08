@@ -15,6 +15,7 @@ import 'data/providers.dart';
 import 'domain/entities/auth_snapshot.dart';
 import 'l10n/generated/app_l10n.dart';
 import 'presentation/auth/providers/auth_providers.dart';
+import 'presentation/billing/providers/google_play_purchase_coordinator.dart';
 import 'presentation/ocr/providers/scan_draft_notifier.dart';
 import 'presentation/ocr/providers/shared_auto_scan_provider.dart';
 import 'presentation/settings/providers/preferences_providers.dart';
@@ -41,6 +42,7 @@ class _BagiStrukAppState extends ConsumerState<BagiStrukApp>
       _touchLastActive();
       _consumeInitialSharedMedia();
       _listenSharedMedia();
+      ref.read(googlePlayPurchaseCoordinatorProvider);
     });
   }
 
