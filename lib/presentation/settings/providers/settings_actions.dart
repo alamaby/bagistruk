@@ -4,6 +4,9 @@ import '../../../core/error/result.dart';
 import '../../../data/providers.dart';
 import '../../bills/providers/bill_list_notifier.dart';
 import '../../bills/providers/saved_participants_notifier.dart';
+import '../../credits/providers/ocr_credit_status_provider.dart';
+import '../../history/providers/history_list_notifier.dart';
+import '../../insights/providers/monthly_spending_insight_provider.dart';
 import 'profile_notifier.dart';
 
 /// Drops the previous user's participant-library cache so suggestions never
@@ -20,6 +23,16 @@ Future<void> clearSavedParticipantsCache(WidgetRef ref, String? userId) async {
   ref.invalidate(savedParticipantsProvider);
 }
 
+/// Invalidates every user-scoped Riverpod provider so the next session (or
+/// anonymous fallback) never sees stale data from the previous account.
+void _invalidateUserScopedProviders(WidgetRef ref) {
+  ref.invalidate(profileProvider);
+  ref.invalidate(historyListProvider);
+  ref.invalidate(deletedBillListProvider);
+  ref.invalidate(monthlySpendingInsightProvider);
+  ref.invalidate(ocrCreditStatusProvider);
+}
+
 /// Signs the user out, invalidates every user-scoped Riverpod cache, then
 /// re-establishes a fresh anonymous session so the app keeps working without
 /// a forced login. The router redirect listens to `authStateProvider` and
@@ -32,11 +45,15 @@ Future<Result<void>> performLogout(WidgetRef ref) async {
   // Drop user-scoped state so a different account (or fresh anon) cannot see
   // the previous user's data flash on screen.
   await clearSavedParticipantsCache(ref, previousUserId);
-  ref.invalidate(profileProvider);
-  ref.invalidate(billListProvider);
+  _invalidateUserScopedProviders(ref);
 
-  // Re-establish a clean anonymous session, consistent with lazy-anon design.
-  await ref.read(authRemoteDataSourceProvider).ensureSignedIn();
+  // Business rule: re-establishing a fresh anonymous session is best-effort
+  // so offline logout still completes cleanly instead of throwing an unhandled
+  // network exception; a new anonymous session will be created lazily when
+  // connectivity returns.
+  try {
+    await ref.read(authRemoteDataSourceProvider).ensureSignedIn();
+  } catch (_) {}
 
   return res;
 }
@@ -48,9 +65,13 @@ Future<Result<void>> performDeleteAccount(WidgetRef ref) async {
   final previousUserId = auth.currentUserId;
   final res = await auth.deleteAccount();
 
-  await clearSavedParticipantsCache(ref, previousUserId);
-  ref.invalidate(profileProvider);
-  ref.invalidate(billListProvider);
+  // Business rule: only wipe local caches and invalidate user-scoped
+  // providers when the server actually confirmed account deletion; if deletion
+  // failed, the user remains signed in and must not lose their local state.
+  if (res is Success<void>) {
+    await clearSavedParticipantsCache(ref, previousUserId);
+    _invalidateUserScopedProviders(ref);
+  }
 
   return res;
 }

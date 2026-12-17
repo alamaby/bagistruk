@@ -281,7 +281,14 @@ class AuthRemoteDataSource {
   }
 
   Future<void> signOut() async {
-    await _auth.signOut();
+    // Business rule: attempt global server revocation first, but fall back
+    // to local sign-out if the device is offline or the network call fails so
+    // the user is never trapped logged into a session they chose to leave.
+    try {
+      await _auth.signOut();
+    } catch (_) {
+      await _auth.signOut(scope: SignOutScope.local);
+    }
     await _signOutGoogleBestEffort();
     await _recovery.clear();
   }
