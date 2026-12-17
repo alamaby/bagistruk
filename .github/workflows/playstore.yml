@@ -34,15 +34,24 @@ jobs:
         uses: subosito/flutter-action@v2
         with:
           channel: stable
+          flutter-version: 3.41.9
           cache: true
 
       - name: Resolve build name & number
         id: version
+        env:
+          INPUT_BUILD_NAME: ${{ inputs.build_name }}
+          INPUT_BUILD_NUMBER: ${{ inputs.build_number }}
         run: |
-          BUILD_NAME="${{ inputs.build_name }}"
-          BUILD_NUMBER="${{ inputs.build_number }}"
-          if [ -z "$BUILD_NUMBER" ]; then
-            BUILD_NUMBER="${GITHUB_RUN_NUMBER}"
+          BUILD_NAME="${INPUT_BUILD_NAME}"
+          BUILD_NUMBER="${INPUT_BUILD_NUMBER:-${GITHUB_RUN_NUMBER}}"
+          if [ -n "$BUILD_NAME" ] && [[ ! "$BUILD_NAME" =~ ^[0-9]+\.[0-9]+\.[0-9]+([+-][0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::Invalid build_name format"
+            exit 1
+          fi
+          if [[ ! "$BUILD_NUMBER" =~ ^[0-9]+$ ]]; then
+            echo "::error::Invalid build_number (must be integer)"
+            exit 1
           fi
           echo "build_name=${BUILD_NAME}" >> "$GITHUB_OUTPUT"
           echo "build_number=${BUILD_NUMBER}" >> "$GITHUB_OUTPUT"
@@ -81,6 +90,7 @@ jobs:
           ADMOB_ANDROID_BANNER_SETTINGS_ID: ${{ vars.ADMOB_ANDROID_BANNER_SETTINGS_ID }}
           ADMOB_IOS_BANNER_ID: ${{ vars.ADMOB_IOS_BANNER_ID }}
         run: |
+          DEFAULT_ANDROID_BANNER_ID="${ADMOB_ANDROID_BANNER_ID:-ca-app-pub-4082765898994990/8733289141}"
           {
             echo "SUPABASE_URL=${SUPABASE_URL}"
             echo "SUPABASE_PUBLISHABLE_KEY=${SUPABASE_PUBLISHABLE_KEY}"
@@ -89,10 +99,10 @@ jobs:
             echo "GOOGLE_IOS_CLIENT_ID=${GOOGLE_IOS_CLIENT_ID}"
             echo "AUTH_EMAIL_REDIRECT_TO=${AUTH_EMAIL_REDIRECT_TO:-bagistruk://auth/callback}"
             echo "ADS_ENABLED=${ADS_ENABLED:-false}"
-            echo "ADMOB_ANDROID_BANNER_ID=${ADMOB_ANDROID_BANNER_ID:-ca-app-pub-4082765898994990/8733289141}"
-            echo "ADMOB_ANDROID_BANNER_SCAN_ID=${ADMOB_ANDROID_BANNER_SCAN_ID:-$ADMOB_ANDROID_BANNER_ID}"
-            echo "ADMOB_ANDROID_BANNER_HISTORY_ID=${ADMOB_ANDROID_BANNER_HISTORY_ID:-$ADMOB_ANDROID_BANNER_ID}"
-            echo "ADMOB_ANDROID_BANNER_SETTINGS_ID=${ADMOB_ANDROID_BANNER_SETTINGS_ID:-$ADMOB_ANDROID_BANNER_ID}"
+            echo "ADMOB_ANDROID_BANNER_ID=${DEFAULT_ANDROID_BANNER_ID}"
+            echo "ADMOB_ANDROID_BANNER_SCAN_ID=${ADMOB_ANDROID_BANNER_SCAN_ID:-$DEFAULT_ANDROID_BANNER_ID}"
+            echo "ADMOB_ANDROID_BANNER_HISTORY_ID=${ADMOB_ANDROID_BANNER_HISTORY_ID:-$DEFAULT_ANDROID_BANNER_ID}"
+            echo "ADMOB_ANDROID_BANNER_SETTINGS_ID=${ADMOB_ANDROID_BANNER_SETTINGS_ID:-$DEFAULT_ANDROID_BANNER_ID}"
             echo "ADMOB_IOS_BANNER_ID=${ADMOB_IOS_BANNER_ID}"
           } > .env
 
@@ -119,10 +129,13 @@ jobs:
         run: dart run flutter_launcher_icons
 
       - name: Build release App Bundle
+        env:
+          BUILD_NAME: ${{ steps.version.outputs.build_name }}
+          BUILD_NUMBER: ${{ steps.version.outputs.build_number }}
         run: |
-          ARGS=(--release --build-number="${{ steps.version.outputs.build_number }}")
-          if [ -n "${{ steps.version.outputs.build_name }}" ]; then
-            ARGS+=(--build-name="${{ steps.version.outputs.build_name }}")
+          ARGS=(--release --build-number="${BUILD_NUMBER}")
+          if [ -n "${BUILD_NAME}" ]; then
+            ARGS+=(--build-name="${BUILD_NAME}")
           fi
           flutter build appbundle "${ARGS[@]}"
 
@@ -137,9 +150,12 @@ jobs:
 
       - name: Rename AAB
         id: rename
+        env:
+          BUILD_NAME: ${{ steps.version.outputs.build_name }}
+          BUILD_NUMBER: ${{ steps.version.outputs.build_number }}
         run: |
           mkdir -p dist
-          NAME="bagistruk-${{ steps.version.outputs.build_name || 'dev' }}-${{ steps.version.outputs.build_number }}.aab"
+          NAME="bagistruk-${BUILD_NAME:-dev}-${BUILD_NUMBER}.aab"
           cp build/app/outputs/bundle/release/app-release.aab "dist/${NAME}"
           echo "aab_name=${NAME}" >> "$GITHUB_OUTPUT"
           ls -la dist

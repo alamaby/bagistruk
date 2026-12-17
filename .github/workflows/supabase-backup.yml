@@ -22,9 +22,10 @@ jobs:
       BACKUP_REMOTE_PATH: gdrive:bagistruk/supabase-backups
 
     steps:
-      - name: Install rclone
+      - name: Install rclone and gnupg
         run: |
-          curl https://rclone.org/install.sh | sudo bash
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends rclone gnupg
 
       - name: Validate required secrets
         env:
@@ -34,15 +35,16 @@ jobs:
           SUPABASE_DB_NAME: ${{ secrets.SUPABASE_DB_NAME }}
           SUPABASE_DB_USER: ${{ secrets.SUPABASE_DB_USER }}
           SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+          BACKUP_ENCRYPTION_PASSPHRASE: ${{ secrets.BACKUP_ENCRYPTION_PASSPHRASE }}
         run: |
           missing=()
-          for key in RCLONE_CONFIG_BASE64 SUPABASE_DB_HOST SUPABASE_DB_NAME SUPABASE_DB_USER SUPABASE_DB_PASSWORD; do
+          for key in RCLONE_CONFIG_BASE64 SUPABASE_DB_HOST SUPABASE_DB_NAME SUPABASE_DB_USER SUPABASE_DB_PASSWORD BACKUP_ENCRYPTION_PASSPHRASE; do
             if [ -z "${!key}" ]; then
               missing+=("$key")
             fi
           done
           if [ "${#missing[@]}" -gt 0 ]; then
-            echo "::error::Missing required secrets: ${missing[*]}. Add SUPABASE_DB_HOST, SUPABASE_DB_NAME, SUPABASE_DB_USER, SUPABASE_DB_PASSWORD, and RCLONE_CONFIG_BASE64 in GitHub Settings > Secrets and variables > Actions."
+            echo "::error::Missing required secrets: ${missing[*]}. Add SUPABASE_DB_HOST, SUPABASE_DB_NAME, SUPABASE_DB_USER, SUPABASE_DB_PASSWORD, RCLONE_CONFIG_BASE64, and BACKUP_ENCRYPTION_PASSPHRASE in GitHub Settings > Secrets and variables > Actions."
             exit 1
           fi
 
@@ -63,6 +65,7 @@ jobs:
           PGUSER: ${{ secrets.SUPABASE_DB_USER }}
           PGPASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
           PGSSLMODE: require
+          BACKUP_ENCRYPTION_PASSPHRASE: ${{ secrets.BACKUP_ENCRYPTION_PASSPHRASE }}
         run: |
           mkdir -p backups
           timestamp="$(date -u +"%Y-%m-%dT%H-%M-%SZ")"
@@ -82,11 +85,20 @@ jobs:
             --no-privileges \
             --file "/backups/$(basename "$backup_file")"
           gzip "$backup_file"
-          echo "backup_file=${backup_file}.gz" >> "$GITHUB_OUTPUT"
+          encrypted_file="${backup_file}.gz.gpg"
+          gpg --batch --yes --symmetric --cipher-algo AES256 \
+            --pinentry-mode loopback \
+            --passphrase-fd 3 \
+            --output "$encrypted_file" \
+            "${backup_file}.gz" 3<<<"$BACKUP_ENCRYPTION_PASSPHRASE"
+          rm -f "${backup_file}.gz" "$backup_file"
+          echo "backup_file=${encrypted_file}" >> "$GITHUB_OUTPUT"
 
       - name: Upload backup to Google Drive
+        env:
+          BACKUP_FILE: ${{ steps.dump.outputs.backup_file }}
         run: |
-          rclone copy "${{ steps.dump.outputs.backup_file }}" "$BACKUP_REMOTE_PATH" \
+          rclone copy "$BACKUP_FILE" "$BACKUP_REMOTE_PATH" \
             --drive-use-trash=false \
             --transfers=1 \
             --checkers=4
@@ -95,6 +107,12 @@ jobs:
         run: |
           rclone delete "$BACKUP_REMOTE_PATH" \
             --min-age 30d \
+            --include "*.sql.gz.gpg" \
             --include "*.sql.gz" \
             --drive-use-trash=false
           rclone rmdirs "$BACKUP_REMOTE_PATH" --leave-root
+
+      - name: Clean up local backup artifacts and rclone config
+        if: always()
+        run: |
+          rm -rf backups ~/.config/rclone

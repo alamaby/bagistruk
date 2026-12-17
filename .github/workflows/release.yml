@@ -9,8 +9,42 @@ permissions:
   contents: write
 
 jobs:
+  quality:
+    name: Analyze and test before release
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.41.9
+          cache: true
+
+      - name: Create CI environment file
+        run: cp .env.example .env
+
+      - name: Flutter pub get
+        run: flutter pub get
+
+      - name: Run build_runner
+        run: dart run build_runner build --delete-conflicting-outputs
+
+      - name: Analyze
+        run: flutter analyze --no-fatal-infos
+
+      - name: Test
+        run: flutter test
+
   build:
     name: Build split-per-ABI APKs and AAB
+    needs: quality
     runs-on: ubuntu-latest
 
     steps:
@@ -27,6 +61,7 @@ jobs:
         uses: subosito/flutter-action@v2
         with:
           channel: stable
+          flutter-version: 3.41.9
           cache: true
 
       - name: Resolve version from tag
@@ -72,6 +107,7 @@ jobs:
           ADMOB_ANDROID_BANNER_SETTINGS_ID: ${{ vars.ADMOB_ANDROID_BANNER_SETTINGS_ID }}
           ADMOB_IOS_BANNER_ID: ${{ vars.ADMOB_IOS_BANNER_ID }}
         run: |
+          DEFAULT_ANDROID_BANNER_ID="${ADMOB_ANDROID_BANNER_ID:-ca-app-pub-4082765898994990/8733289141}"
           {
             echo "SUPABASE_URL=${SUPABASE_URL}"
             echo "SUPABASE_PUBLISHABLE_KEY=${SUPABASE_PUBLISHABLE_KEY}"
@@ -80,10 +116,10 @@ jobs:
             echo "GOOGLE_IOS_CLIENT_ID=${GOOGLE_IOS_CLIENT_ID}"
             echo "AUTH_EMAIL_REDIRECT_TO=${AUTH_EMAIL_REDIRECT_TO:-bagistruk://auth/callback}"
             echo "ADS_ENABLED=${ADS_ENABLED:-false}"
-            echo "ADMOB_ANDROID_BANNER_ID=${ADMOB_ANDROID_BANNER_ID:-ca-app-pub-4082765898994990/8733289141}"
-            echo "ADMOB_ANDROID_BANNER_SCAN_ID=${ADMOB_ANDROID_BANNER_SCAN_ID:-$ADMOB_ANDROID_BANNER_ID}"
-            echo "ADMOB_ANDROID_BANNER_HISTORY_ID=${ADMOB_ANDROID_BANNER_HISTORY_ID:-$ADMOB_ANDROID_BANNER_ID}"
-            echo "ADMOB_ANDROID_BANNER_SETTINGS_ID=${ADMOB_ANDROID_BANNER_SETTINGS_ID:-$ADMOB_ANDROID_BANNER_ID}"
+            echo "ADMOB_ANDROID_BANNER_ID=${DEFAULT_ANDROID_BANNER_ID}"
+            echo "ADMOB_ANDROID_BANNER_SCAN_ID=${ADMOB_ANDROID_BANNER_SCAN_ID:-$DEFAULT_ANDROID_BANNER_ID}"
+            echo "ADMOB_ANDROID_BANNER_HISTORY_ID=${ADMOB_ANDROID_BANNER_HISTORY_ID:-$DEFAULT_ANDROID_BANNER_ID}"
+            echo "ADMOB_ANDROID_BANNER_SETTINGS_ID=${ADMOB_ANDROID_BANNER_SETTINGS_ID:-$DEFAULT_ANDROID_BANNER_ID}"
             echo "ADMOB_IOS_BANNER_ID=${ADMOB_IOS_BANNER_ID}"
           } > .env
 
@@ -107,12 +143,15 @@ jobs:
         run: dart run build_runner build --delete-conflicting-outputs
 
       - name: Build split-per-ABI release APKs
+        env:
+          BUILD_NAME: ${{ steps.version.outputs.build_name }}
+          BUILD_NUMBER: ${{ steps.version.outputs.build_number }}
         run: |
           flutter build apk \
             --release \
             --split-per-abi \
-            --build-name="${{ steps.version.outputs.build_name }}" \
-            --build-number="${{ steps.version.outputs.build_number }}"
+            --build-name="${BUILD_NAME}" \
+            --build-number="${BUILD_NUMBER}"
 
       - name: Verify signing (must NOT be debug key)
         run: |
@@ -125,9 +164,10 @@ jobs:
 
       - name: Rename APKs
         id: rename
+        env:
+          TAG: ${{ steps.version.outputs.tag }}
         run: |
           OUT_DIR="build/app/outputs/flutter-apk"
-          TAG="${{ steps.version.outputs.tag }}"
           mkdir -p dist
           for abi in armeabi-v7a arm64-v8a x86_64; do
             src="${OUT_DIR}/app-${abi}-release.apk"
@@ -137,11 +177,14 @@ jobs:
           ls -la dist
 
       - name: Build release App Bundle
+        env:
+          BUILD_NAME: ${{ steps.version.outputs.build_name }}
+          BUILD_NUMBER: ${{ steps.version.outputs.build_number }}
         run: |
           flutter build appbundle \
             --release \
-            --build-name="${{ steps.version.outputs.build_name }}" \
-            --build-number="${{ steps.version.outputs.build_number }}"
+            --build-name="${BUILD_NAME}" \
+            --build-number="${BUILD_NUMBER}"
 
       - name: Verify App Bundle signing (must NOT be debug key)
         run: |
@@ -153,8 +196,9 @@ jobs:
           fi
 
       - name: Rename App Bundle
+        env:
+          TAG: ${{ steps.version.outputs.tag }}
         run: |
-          TAG="${{ steps.version.outputs.tag }}"
           cp build/app/outputs/bundle/release/app-release.aab "dist/bagistruk-${TAG}.aab"
           ls -la dist
 
