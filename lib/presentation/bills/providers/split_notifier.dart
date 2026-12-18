@@ -229,6 +229,7 @@ class SplitNotifier extends _$SplitNotifier {
     );
     final repo = ref.read(billRepositoryProvider);
     final res = await repo.upsertParticipant(participant);
+    if (!ref.mounted) return null;
     if (res is ResultFailure<Participant>) {
       final message = res.failure.toString();
       // Double-tap / multi-device race slipped past the in-memory check and
@@ -243,9 +244,16 @@ class SplitNotifier extends _$SplitNotifier {
       );
     }
     final saved = (res as Success<Participant>).data;
+    // Re-read live state after the network call so concurrent assignment
+    // toggles or participant edits are preserved rather than overwritten.
+    final cur = state.value;
+    if (cur == null) return null;
+    final nextParticipants = cur.participants.any((p) => p.id == saved.id)
+        ? cur.participants.map((p) => p.id == saved.id ? saved : p).toList()
+        : [...cur.participants, saved];
     state = AsyncData(
-      s.copyWith(
-        participants: [...s.participants, saved],
+      cur.copyWith(
+        participants: nextParticipants,
         selectedParticipantId: saved.id,
       ),
     );
@@ -258,6 +266,7 @@ class SplitNotifier extends _$SplitNotifier {
 
     final repo = ref.read(billRepositoryProvider);
     final res = await repo.deleteParticipant(participantId);
+    if (!ref.mounted) return null;
     if (res is ResultFailure) {
       return SplitActionError(
         SplitActionErrorKind.removeParticipantFailed,
@@ -265,17 +274,21 @@ class SplitNotifier extends _$SplitNotifier {
       );
     }
 
+    // Re-read live state after the network call so concurrent edits to other
+    // participants or assignments are not lost on removal.
+    final cur = state.value;
+    if (cur == null) return null;
     state = AsyncData(
-      s.copyWith(
-        participants: s.participants
+      cur.copyWith(
+        participants: cur.participants
             .where((p) => p.id != participantId)
             .toList(),
-        assignments: s.assignments
+        assignments: cur.assignments
             .where((a) => a.participantId != participantId)
             .toList(),
-        selectedParticipantId: s.selectedParticipantId == participantId
+        selectedParticipantId: cur.selectedParticipantId == participantId
             ? null
-            : s.selectedParticipantId,
+            : cur.selectedParticipantId,
       ),
     );
     return null;

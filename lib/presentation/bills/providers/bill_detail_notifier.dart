@@ -90,16 +90,28 @@ class BillDetailNotifier extends _$BillDetailNotifier {
     final next = title.trim();
     if (next.isEmpty || next == s.bill.title) return null;
 
+    final previousTitle = s.bill.title;
     final updated = s.bill.copyWith(title: next);
     state = AsyncData(s.copyWith(bill: updated));
     final repo = ref.read(billRepositoryProvider);
     final res = await repo.updateBill(updated);
+    if (!ref.mounted) return null;
+    final cur = state.value;
     if (res is ResultFailure<Bill>) {
-      state = AsyncData(s);
+      // Roll back only the title on live state so concurrent payment toggles
+      // or other edits made during the rename request stay intact.
+      if (cur != null) {
+        state = AsyncData(
+          cur.copyWith(bill: cur.bill.copyWith(title: previousTitle)),
+        );
+      }
       return BillDetailActionError(
         BillDetailActionErrorKind.saveStatusFailed,
         res.failure.toString(),
       );
+    }
+    if (res is Success<Bill> && cur != null) {
+      state = AsyncData(cur.copyWith(bill: res.data));
     }
     return null;
   }
@@ -129,22 +141,40 @@ class BillDetailNotifier extends _$BillDetailNotifier {
 
     final repo = ref.read(billRepositoryProvider);
     final res = await repo.upsertParticipant(updated);
+    if (!ref.mounted) return null;
     if (res is ResultFailure<Participant>) {
-      state = AsyncData(s);
+      // Roll back only the failed participant in live state so concurrent
+      // payment toggles on other participants are preserved.
+      final cur = state.value;
+      if (cur != null) {
+        state = AsyncData(
+          cur.copyWith(
+            participants: cur.participants
+                .map((p) => p.id == participantId ? old : p)
+                .toList(),
+          ),
+        );
+      }
       return BillDetailActionError(
         BillDetailActionErrorKind.saveStatusFailed,
         res.failure.toString(),
       );
     }
 
-    final allPaid = nextList.isNotEmpty && nextList.every((p) => p.isPaid);
-    if (allPaid != s.bill.isSettled) {
-      final newBill = s.bill.copyWith(isSettled: allPaid);
+    // Recompute settlement status from the live post-await participant list so
+    // rapid concurrent toggles cannot leave `bills.is_settled` out of sync.
+    final cur = state.value;
+    if (cur == null) return null;
+    final allPaid =
+        cur.participants.isNotEmpty && cur.participants.every((p) => p.isPaid);
+    if (allPaid != cur.bill.isSettled) {
+      final newBill = cur.bill.copyWith(isSettled: allPaid);
       final billRes = await repo.updateBill(newBill);
+      if (!ref.mounted) return null;
       if (billRes is Success<Bill>) {
-        final cur = state.value;
-        if (cur != null) {
-          state = AsyncData(cur.copyWith(bill: billRes.data));
+        final latest = state.value;
+        if (latest != null) {
+          state = AsyncData(latest.copyWith(bill: billRes.data));
         }
       }
     }

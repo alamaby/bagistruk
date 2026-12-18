@@ -722,6 +722,65 @@ void main() {
       // The stale response must not overwrite the newer state.
       expect(container.read(historyListProvider).items.single.id, 'pending');
     });
+
+    test('failed refresh when items is empty preserves initialFailure', () async {
+      fakeRepo.nextPageFailure = const Failure.network('offline');
+      fakeRepo.failNextPage = true;
+
+      final initial = await listenAndSettle();
+      expect(initial.items, isEmpty);
+      expect(initial.initialFailure, const Failure.network('offline'));
+
+      fakeRepo.nextPageFailure = const Failure.server(
+        code: 503,
+        message: 'retry failed',
+      );
+      fakeRepo.failNextPage = true;
+      await container.read(historyListProvider.notifier).refresh();
+      await settleFirstPage();
+
+      final after = container.read(historyListProvider);
+      expect(after.items, isEmpty);
+      expect(after.isLoadingInitial, isFalse);
+      expect(
+        after.initialFailure,
+        const Failure.server(code: 503, message: 'retry failed'),
+      );
+    });
+  });
+
+  group('HistoryListNotifier async disposal safety', () {
+    test(
+      'disposing ProviderContainer mid-fetch completes cleanly without throwing',
+      () async {
+        final gate = Completer<void>();
+        final localRepo = FakeBillRepository()..gateFor = (_) => gate.future;
+        final localContainer = ProviderContainer(
+          overrides: [
+            billRepositoryProvider.overrideWithValue(localRepo),
+            ocrCreditStatusProvider.overrideWithValue(
+              const AsyncValue.data(_plusStatus),
+            ),
+            monthlySpendingInsightProvider.overrideWith(
+              (ref, query) async => null,
+            ),
+          ],
+        );
+
+        final sub = localContainer.listen(historyListProvider, (_, _) {});
+        // Allow the microtask-scheduled initial load to reach the repo gate.
+        await Future<void>.delayed(Duration.zero);
+        expect(localRepo.calls, hasLength(1));
+
+        // Dispose while the first-page RPC is still in flight.
+        sub.close();
+        localContainer.dispose();
+
+        // Resolving the pending RPC after disposal must not throw.
+        gate.complete();
+        await settleFirstPage();
+      },
+    );
   });
 
   group('HistoryListNotifier query/category forwarding', () {

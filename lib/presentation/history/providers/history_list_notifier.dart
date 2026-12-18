@@ -48,16 +48,16 @@ class HistoryListNotifier extends _$HistoryListNotifier {
   HistoryListState build() {
     ref.watch(historyFilterProvider);
     ref.watch(ocrCreditStatusProvider);
-    state = HistoryListState(
+    final requestId = ++_firstPageRequestId;
+    Future<void>.microtask(() => _loadFirstPage(requestId));
+    return HistoryListState(
       isLoadingInitial: true,
       summary: _lastSummary,
     );
-    _loadFirstPage();
-    return state;
   }
 
-  Future<void> _loadFirstPage() async {
-    final requestId = ++_firstPageRequestId;
+  Future<void> _loadFirstPage(int requestId) async {
+    if (!ref.mounted || requestId != _firstPageRequestId) return;
     state = state.copyWith(
       isLoadingInitial: true,
       initialFailure: null,
@@ -68,7 +68,7 @@ class HistoryListNotifier extends _$HistoryListNotifier {
       append: false,
       requestId: requestId,
     );
-    if (requestId != _firstPageRequestId) return;
+    if (!ref.mounted || requestId != _firstPageRequestId) return;
     state = state.copyWith(isLoadingInitial: false, initialFailure: failure);
   }
 
@@ -84,8 +84,14 @@ class HistoryListNotifier extends _$HistoryListNotifier {
       append: false,
       requestId: requestId,
     );
-    if (requestId != _firstPageRequestId) return;
-    state = state.copyWith(isLoadingInitial: false);
+    if (!ref.mounted || requestId != _firstPageRequestId) return;
+    // Business rule: preserve existing loaded bills if pull-to-refresh fails,
+    // but surface `initialFailure` when the list is empty so Retry on an error
+    // screen never collapses into a misleading empty state.
+    state = state.copyWith(
+      isLoadingInitial: false,
+      initialFailure: state.items.isEmpty ? failure : null,
+    );
     if (failure == null) {
       ref.invalidate(monthlySpendingInsightProvider);
     }
@@ -105,7 +111,7 @@ class HistoryListNotifier extends _$HistoryListNotifier {
       append: true,
       requestId: generation,
     );
-    if (generation != _firstPageRequestId) return;
+    if (!ref.mounted || generation != _firstPageRequestId) return;
     state = state.copyWith(isLoadingMore: false, loadMoreFailure: failure);
   }
 
@@ -115,19 +121,23 @@ class HistoryListNotifier extends _$HistoryListNotifier {
   Future<bool> deleteBill(String billId) async {
     final repo = ref.read(billRepositoryProvider);
     final authRes = await repo.ensureSignedIn();
+    if (!ref.mounted) return false;
     if (authRes is ResultFailure) return false;
     final result = await repo.deleteBill(billId);
+    if (!ref.mounted) return false;
     if (result is ResultFailure) return false;
 
     state = state.copyWith(
       items: state.items.where((b) => b.id != billId).toList(growable: false),
     );
     await _updateSummary();
+    if (!ref.mounted) return true;
     ref.invalidate(monthlySpendingInsightProvider);
     return true;
   }
 
   Future<void> _updateSummary({int? requestId}) async {
+    if (!ref.mounted) return;
     final creditStatusAsync = ref.read(ocrCreditStatusProvider);
     final creditStatus = switch (creditStatusAsync) {
       AsyncData(:final value) => value,
@@ -150,6 +160,7 @@ class HistoryListNotifier extends _$HistoryListNotifier {
       query: filter.effectiveQuery,
       category: filter.category,
     );
+    if (!ref.mounted) return;
     if (requestId != null && requestId != _firstPageRequestId) return;
     if (result is Success<HistorySummary>) {
       _lastSummary = result.data;
@@ -209,6 +220,7 @@ class HistoryListNotifier extends _$HistoryListNotifier {
       category: normalized.category,
     );
 
+    if (!ref.mounted) return null;
     if (result case ResultFailure(:final failure)) return failure;
     if (requestId != null && requestId != _firstPageRequestId) return null;
 
@@ -228,6 +240,7 @@ class HistoryListNotifier extends _$HistoryListNotifier {
 
     if (!append) {
       await _updateSummary(requestId: requestId);
+      if (!ref.mounted) return null;
     }
 
     return null;
