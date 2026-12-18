@@ -42,7 +42,7 @@ final class HistoryListNotifierProvider
 }
 
 String _$historyListNotifierHash() =>
-    r'482f8989226e3d5f8893fb802d2d85d0644d7cd1';
+    r'dbc099e492e2270bea6c34637fd8799f37df3003';
 
 abstract class _$HistoryListNotifier extends $Notifier<HistoryListState> {
   HistoryListState build();

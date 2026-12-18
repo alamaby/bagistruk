@@ -65,7 +65,7 @@ final class BillReviewNotifierProvider
 }
 
 String _$billReviewNotifierHash() =>
-    r'c103c00fe05b105de839da52721f6c841885f47a';
+    r'0c1840b6731c53c364daf6b729b14d444ae9ead1';
 
 /// Live-editable review state seeded from an [OcrResult]. Total recalculation
 /// happens on every mutation so the sticky bottom bar stays in sync.
