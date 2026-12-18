@@ -65,6 +65,53 @@ void main() {
     });
   });
 
+  group('BillCsvExporter formula injection neutralization', () {
+    test('neutralizes formula-triggering string cells while keeping negative numbers numeric', () {
+      final state = BillDetailState(
+        bill: Bill(
+          id: 'bill-sec',
+          title: '=SUM(A1:A2)',
+          totalAmount: 45000,
+          currencyCode: 'IDR',
+          tax: 0,
+          service: 0,
+          createdAt: DateTime.utc(2026, 9, 2),
+        ),
+        items: const [
+          Item(id: 'i1', billId: 'bill-sec', name: '+1+1', price: 50000, qty: 1),
+          Item(id: 'i2', billId: 'bill-sec', name: '-discount', price: -5000, qty: 1),
+          Item(id: 'i3', billId: 'bill-sec', name: '@cmd', price: 0, qty: 1),
+          Item(id: 'i4', billId: 'bill-sec', name: '\t=1+1', price: 0, qty: 1),
+          Item(id: 'i5', billId: 'bill-sec', name: '  =SUM(A1)', price: 0, qty: 1),
+          Item(id: 'i6', billId: 'bill-sec', name: '\r=2+2', price: 0, qty: 1),
+        ],
+        participants: const [
+          Participant(id: 'p1', billId: 'bill-sec', name: '=HYPERLINK("http://evil")'),
+        ],
+        assignments: const [
+          Assignment(id: 'a1', itemId: 'i1', participantId: 'p1'),
+          Assignment(id: 'a2', itemId: 'i2', participantId: 'p1'),
+        ],
+      );
+
+      final csv = BillCsvExporter(state, l10n: l10n).build();
+      final lines = csv.split('\r\n');
+
+      // Bill title cell prefixed with apostrophe.
+      expect(lines, contains("${l10n.exportLabelBillTitle},'=SUM(A1:A2)"));
+      // Formula-triggering item names neutralized, while numeric -5000 remains unprefixed.
+      expect(csv, contains("'+1+1,1.0,50000.0,50000.0,"));
+      expect(csv, contains("'-discount,1.0,-5000.0,-5000.0,"));
+      expect(csv, contains("'@cmd,1.0,0.0,0.0,"));
+      expect(csv, contains("'\t=1+1,1.0,0.0,0.0,"));
+      expect(csv, contains("'  =SUM(A1),1.0,0.0,0.0,"));
+      // Leading \r gets prefixed before CSV quoting.
+      expect(csv, contains("\"'\\r=2+2\"".replaceAll(r'\r', '\r')));
+      // Participant name with quotes + leading '=' is both neutralized and CSV-quoted.
+      expect(csv, contains("\"'=HYPERLINK(\"\"http://evil\"\")\""));
+    });
+  });
+
   group('ExportFilenames', () {
     test('unique across formats for the same bill', () {
       final csv = ExportFilenames.unique('Bukber', 'bill-abc12345', 'csv');

@@ -44,7 +44,14 @@ GoRouter appRouter(Ref ref) {
   // operator bumps the legal doc version in `app_config`.
   ref.listen(appConfigProvider, (_, _) => refresh.bump());
   ref.listen(profileProvider, (_, _) => refresh.bump());
-  ref.onDispose(refresh.dispose);
+  // Wake GoRouter when a share link arrives while the app is already running
+  // (warm start) so the redirect consumes the newly stashed share token.
+  void onShareLink() => refresh.bump();
+  DeepLinkHandler.shareLinkRevision.addListener(onShareLink);
+  ref.onDispose(() {
+    DeepLinkHandler.shareLinkRevision.removeListener(onShareLink);
+    refresh.dispose();
+  });
 
   return GoRouter(
     initialLocation: Routes.scan,

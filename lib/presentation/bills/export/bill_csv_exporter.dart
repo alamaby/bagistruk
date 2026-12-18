@@ -98,9 +98,41 @@ class BillCsvExporter {
   }
 
   static String _encodeRow(List<Object?> row) =>
-      row.map((value) => _encodeCell(value?.toString() ?? '')).join(',');
+      row.map(_encodeCell).join(',');
 
-  static String _encodeCell(String value) {
+  static String _encodeCell(Object? raw) {
+    if (raw == null) return '';
+    // Keep numeric cells unprefixed so negative numbers (e.g. discounts) stay
+    // numeric in spreadsheets; neutralize untrusted string cells instead.
+    if (raw is num) {
+      return _quoteCsv(raw.toString());
+    }
+    return _quoteCsv(_neutralizeFormula(raw.toString()));
+  }
+
+  /// Neutralizes CSV formula injection on string cells by prefixing a leading
+  /// apostrophe whenever the first character or first non-whitespace character
+  /// could trigger formula evaluation in Excel / Sheets / Calc.
+  static String _neutralizeFormula(String value) {
+    if (value.isEmpty) return value;
+    final first = value[0];
+    final trimmedLeft = value.trimLeft();
+    final firstNonWs = trimmedLeft.isEmpty ? '' : trimmedLeft[0];
+    if (_isFormulaTrigger(first) || _isFormulaTrigger(firstNonWs)) {
+      return "'$value";
+    }
+    return value;
+  }
+
+  static bool _isFormulaTrigger(String ch) =>
+      ch == '=' ||
+      ch == '+' ||
+      ch == '-' ||
+      ch == '@' ||
+      ch == '\t' ||
+      ch == '\r';
+
+  static String _quoteCsv(String value) {
     final needsQuote =
         value.contains(',') ||
         value.contains('"') ||

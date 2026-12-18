@@ -124,11 +124,21 @@ class BillCalculator {
     // unassigned subtotal intentionally keeps the totals short of the bill.
     if (result.isNotEmpty && unassignedSubtotal <= 0.0001) {
       final summed = result.fold<double>(0, (s, r) => s + r.total);
-      final drift = Money.roundToCurrency(totalAmount, currencyCode) - summed;
+      // Round both drift and the adjusted total to currency minor units so
+      // 2-decimal currencies (e.g. USD 10.00 / 3) do not leak IEEE-754 noise.
+      final drift = Money.roundToCurrency(
+        Money.roundToCurrency(totalAmount, currencyCode) - summed,
+        currencyCode,
+      );
       if (drift != 0) {
         for (var i = result.length - 1; i >= 0; i--) {
           if (result[i].total > 0) {
-            result[i] = result[i].copyWith(total: result[i].total + drift);
+            result[i] = result[i].copyWith(
+              total: Money.roundToCurrency(
+                result[i].total + drift,
+                currencyCode,
+              ),
+            );
             break;
           }
         }

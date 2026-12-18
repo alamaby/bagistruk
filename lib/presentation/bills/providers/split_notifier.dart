@@ -56,21 +56,35 @@ abstract class SplitState with _$SplitState {
     return sum;
   }
 
-  /// Items a given participant is on, with the per-share subtotal already
-  /// divided when the item has multiple assignees.
+  /// Items a given participant is on, with the per-share subtotal weighted by
+  /// [Assignment.shareWeight] (falling back to an equal split when total
+  /// weight is non-positive, matching [BillCalculator.calculateBreakdown]).
   List<ParticipantItemShare> itemsForParticipant(String participantId) {
     final out = <ParticipantItemShare>[];
     for (final it in items) {
-      final assignees = assignments
-          .where((a) => a.itemId == it.id)
-          .toList(growable: false);
-      if (assignees.isEmpty) continue;
-      if (!assignees.any((a) => a.participantId == participantId)) continue;
-      final share = (it.price * it.qty) / assignees.length;
+      final weights = <String, double>{};
+      for (final a in assignments) {
+        if (a.itemId != it.id) continue;
+        weights.update(
+          a.participantId,
+          (w) => w + a.shareWeight,
+          ifAbsent: () => a.shareWeight,
+        );
+      }
+      final participantWeight = weights[participantId];
+      if (participantWeight == null) continue;
+      final totalWeight = weights.values.fold<double>(0, (s, w) => s + w);
+      // Match BillCalculator.calculateBreakdown: honor shareWeight when
+      // positive and fall back to equal shares for degenerate weights so an
+      // item's cost never disappears from the breakdown.
+      final ratio = totalWeight > 0
+          ? participantWeight / totalWeight
+          : 1 / weights.length;
+      final share = (it.price * it.qty) * ratio;
       out.add(
         ParticipantItemShare(
           item: it,
-          sharedWith: assignees.length,
+          sharedWith: weights.length,
           share: share,
         ),
       );

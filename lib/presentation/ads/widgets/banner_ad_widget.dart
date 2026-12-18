@@ -13,9 +13,18 @@ import '../../../presentation/settings/providers/profile_notifier.dart';
 import '../../credits/providers/ocr_credit_status_provider.dart';
 
 class BannerAdWidget extends ConsumerStatefulWidget {
-  const BannerAdWidget({super.key, required this.placement});
+  const BannerAdWidget({
+    super.key,
+    required this.placement,
+    @visibleForTesting this.adSource,
+  });
 
   final BannerAdPlacement placement;
+
+  /// Optional test seam for injecting a fake [BannerAdSource] so widget tests
+  /// can assert whether ad loads are issued or suppressed.
+  @visibleForTesting
+  final BannerAdSource? adSource;
 
   @override
   ConsumerState<BannerAdWidget> createState() => _BannerAdWidgetState();
@@ -28,30 +37,48 @@ class _BannerAdWidgetState extends ConsumerState<BannerAdWidget>
   BannerAd? _ad;
   late final BannerAdController _controller;
   bool _hasBuilt = false;
+  bool _isBuilding = false;
+  bool _adsActive = false;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _controller = BannerAdController(
-      source: _SdkBannerAdSource(
-        placement: widget.placement,
-        onAdChanged: _onAdChanged,
-      ),
+      source:
+          widget.adSource ??
+          _SdkBannerAdSource(
+            placement: widget.placement,
+            onAdChanged: _onAdChanged,
+          ),
       tag: widget.placement.name,
       onStatusChanged: (status) {
-        // Status changes before the first build are already reflected via
-        // the direct `status` read in build(); only schedule a rebuild
-        // once the widget has built at least once.
-        if (_hasBuilt && mounted) setState(() {});
+        // Status changes before the first build or synchronously during build
+        // are already reflected by the direct `status` read in build(); only
+        // schedule a rebuild for asynchronous status transitions afterwards.
+        if (_hasBuilt && !_isBuilding && mounted) setState(() {});
       },
     );
-    _controller.start();
+  }
+
+  void _syncAdsEntitlement(bool? adsEnabled) {
+    // Plus users (adsEnabled == false) and unresolved loading states must not
+    // issue AdMob requests; start only after free-tier entitlement is confirmed
+    // and stop immediately when entitlement disables ads.
+    if (adsEnabled == true && !_adsActive) {
+      _adsActive = true;
+      _controller.start();
+    } else if (adsEnabled == false && _adsActive) {
+      _adsActive = false;
+      _controller.stop();
+    }
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) _controller.appResumed();
+    if (state == AppLifecycleState.resumed && _adsActive) {
+      _controller.appResumed();
+    }
   }
 
   @override
@@ -63,59 +90,70 @@ class _BannerAdWidgetState extends ConsumerState<BannerAdWidget>
 
   void _onAdChanged(BannerAd? ad) {
     if (!mounted || identical(_ad, ad)) return;
+    if (_isBuilding) {
+      _ad = ad;
+      return;
+    }
     setState(() => _ad = ad);
   }
 
   @override
   Widget build(BuildContext context) {
-    _hasBuilt = true;
-    final creditStatusAsync = ref.watch(ocrCreditStatusProvider);
-    final creditStatus = switch (creditStatusAsync) {
-      AsyncData(:final value) => value,
-      _ => null,
-    };
-    if (creditStatus?.adsEnabled == false) {
-      return const SizedBox.shrink();
-    }
+    _isBuilding = true;
+    try {
+      final creditStatusAsync = ref.watch(ocrCreditStatusProvider);
+      final creditStatus = switch (creditStatusAsync) {
+        AsyncData(:final value) => value,
+        _ => null,
+      };
+      _syncAdsEntitlement(creditStatus?.adsEnabled);
 
-    ref.listen<UserProfile?>(
-      profileProvider.select(
-        (s) => switch (s) {
-          AsyncData(:final value) => value,
-          _ => null,
+      ref.listen<UserProfile?>(
+        profileProvider.select(
+          (s) => switch (s) {
+            AsyncData(:final value) => value,
+            _ => null,
+          },
+        ),
+        (prev, next) {
+          final wasMinor = !(prev?.isAdult ?? false);
+          final isMinor = !(next?.isAdult ?? false);
+          if (wasMinor != isMinor && _adsActive) _controller.reset();
         },
-      ),
-      (prev, next) {
-        final wasMinor = !(prev?.isAdult ?? false);
-        final isMinor = !(next?.isAdult ?? false);
-        if (wasMinor != isMinor) _controller.reset();
-      },
-    );
+      );
 
-    final ad = _ad;
-    switch (_controller.status) {
-      case BannerAdStatus.loaded:
-        if (ad == null) {
-          return const SizedBox(height: _placeholderHeight);
-        }
-        return SafeArea(
-          top: false,
-          child: Padding(
-            padding: EdgeInsets.symmetric(vertical: 8.h),
-            child: Center(
-              child: SizedBox(
-                width: ad.size.width.toDouble(),
-                height: ad.size.height.toDouble(),
-                child: AdWidget(ad: ad),
+      if (creditStatus?.adsEnabled == false) {
+        return const SizedBox.shrink();
+      }
+
+      final ad = _ad;
+      switch (_controller.status) {
+        case BannerAdStatus.loaded:
+          if (ad == null) {
+            return const SizedBox(height: _placeholderHeight);
+          }
+          return SafeArea(
+            top: false,
+            child: Padding(
+              padding: EdgeInsets.symmetric(vertical: 8.h),
+              child: Center(
+                child: SizedBox(
+                  width: ad.size.width.toDouble(),
+                  height: ad.size.height.toDouble(),
+                  child: AdWidget(ad: ad),
+                ),
               ),
             ),
-          ),
-        );
-      case BannerAdStatus.hidden:
-        return const SizedBox.shrink();
-      case BannerAdStatus.waiting:
-      case BannerAdStatus.loading:
-        return const SizedBox(height: _placeholderHeight);
+          );
+        case BannerAdStatus.hidden:
+          return const SizedBox.shrink();
+        case BannerAdStatus.waiting:
+        case BannerAdStatus.loading:
+          return const SizedBox(height: _placeholderHeight);
+      }
+    } finally {
+      _isBuilding = false;
+      _hasBuilt = true;
     }
   }
 }

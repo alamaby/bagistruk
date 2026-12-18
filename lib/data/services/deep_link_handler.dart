@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:app_links/app_links.dart';
+import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/config/app_constants.dart';
@@ -44,9 +45,21 @@ class DeepLinkHandler {
   /// `ProviderScope` mounts on cold start.
   static String? _pendingShareToken;
 
-  /// Extracts the share token from a `bagistruk://share/<token>` URI or a
-  /// public https link (`https://bagistruk.alamaby.com/s/<token>`, with an
-  /// optional `/id` locale prefix from the landing page). Returns null for
+  /// Monotonic counter incremented whenever a share link token is stashed so
+  /// GoRouter's `refreshListenable` re-evaluates redirects on warm start.
+  static final ValueNotifier<int> shareLinkRevision = ValueNotifier<int>(0);
+
+  /// Stashes [token] for the router redirect and notifies listeners so warm-
+  /// start share links trigger navigation even when the app is already mounted.
+  static void stashShareToken(String token) {
+    _pendingShareToken = token;
+    shareLinkRevision.value++;
+  }
+
+  /// Extracts the share token from a `bagistruk://share/<token>` URI, a public
+  /// https link (`https://bagistruk.alamaby.com/s/<token>`, with an optional
+  /// `/id` locale prefix from the landing page), or a path-only `/s/<token>`
+  /// / `/id/s/<token>` URI handed directly to GoRouter. Returns null for
   /// anything else. Pure — unit-tested.
   static String? parseShareToken(Uri uri) {
     if (uri.scheme == 'bagistruk' && uri.host == 'share') {
@@ -54,13 +67,25 @@ class DeepLinkHandler {
       final token = uri.pathSegments.first.trim();
       return token.isEmpty ? null : token;
     }
-    if ((uri.scheme == 'https' || uri.scheme == 'http') &&
-        uri.host == AppConstants.shareHost) {
-      // Segments look like [s, <token>] or [id, s, <token>].
-      final segs = uri.pathSegments;
-      final idx = segs.indexOf('s');
-      if (idx < 0 || idx + 1 >= segs.length) return null;
-      final token = segs[idx + 1].trim();
+    final isShareHost =
+        (uri.scheme == 'https' || uri.scheme == 'http') &&
+        uri.host == AppConstants.shareHost;
+    final isPathOnly = uri.scheme.isEmpty && uri.host.isEmpty;
+    if (isShareHost || isPathOnly) {
+      // Require exact segment structure: [s, <token>] or [id, s, <token>] so
+      // unrelated paths containing an `'s'` segment do not false-match.
+      final rawSegs = uri.pathSegments;
+      final segs = rawSegs.isNotEmpty && rawSegs.last.isEmpty
+          ? rawSegs.sublist(0, rawSegs.length - 1)
+          : rawSegs;
+      String? rawToken;
+      if (segs.length == 2 && segs[0] == 's') {
+        rawToken = segs[1];
+      } else if (segs.length == 3 && segs[0] == 'id' && segs[1] == 's') {
+        rawToken = segs[2];
+      }
+      if (rawToken == null) return null;
+      final token = rawToken.trim();
       return token.isEmpty ? null : token;
     }
     return null;
@@ -102,7 +127,7 @@ class DeepLinkHandler {
     // The token itself is never logged.
     final shareToken = parseShareToken(uri);
     if (shareToken != null) {
-      _pendingShareToken = shareToken;
+      stashShareToken(shareToken);
       AppLogger.log('DeepLinkHandler: share link received');
       return;
     }

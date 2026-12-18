@@ -129,6 +129,58 @@ void main() {
       );
       expect(state.itemsForParticipant('p1').single.sharedWith, 3);
     });
+
+    test('honors Assignment.shareWeight (2:1 on 30,000 -> 20,000 and 10,000)', () {
+      final state = SplitState(
+        bill: _bill(totalAmount: 30000),
+        items: [
+          const Item(id: 'i1', billId: 'b', name: 'Steak', price: 30000, qty: 1),
+        ],
+        participants: [_participant('p1'), _participant('p2')],
+        assignments: [
+          const Assignment(
+            id: 'a1',
+            itemId: 'i1',
+            participantId: 'p1',
+            shareWeight: 2,
+          ),
+          const Assignment(
+            id: 'a2',
+            itemId: 'i1',
+            participantId: 'p2',
+            shareWeight: 1,
+          ),
+        ],
+      );
+      expect(state.itemsForParticipant('p1').single.share, 20000);
+      expect(state.itemsForParticipant('p2').single.share, 10000);
+    });
+
+    test('falls back to equal split when total shareWeight is non-positive', () {
+      final state = SplitState(
+        bill: _bill(totalAmount: 30000),
+        items: [
+          const Item(id: 'i1', billId: 'b', name: 'Combo', price: 30000, qty: 1),
+        ],
+        participants: [_participant('p1'), _participant('p2')],
+        assignments: [
+          const Assignment(
+            id: 'a1',
+            itemId: 'i1',
+            participantId: 'p1',
+            shareWeight: 0,
+          ),
+          const Assignment(
+            id: 'a2',
+            itemId: 'i1',
+            participantId: 'p2',
+            shareWeight: 0,
+          ),
+        ],
+      );
+      expect(state.itemsForParticipant('p1').single.share, 15000);
+      expect(state.itemsForParticipant('p2').single.share, 15000);
+    });
   });
 
   group('SplitState.calculateTotals', () {

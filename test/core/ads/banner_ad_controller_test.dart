@@ -327,5 +327,64 @@ void main() {
       expect(h.src.loadCount, 1);
       expect(h.controller.status, isNot(BannerAdStatus.loaded));
     });
+
+    test(
+      'watchdog disposes current ad and ignores late callbacks from timed-out attempt',
+      () async {
+        final h = _Harness();
+        h.controller.start();
+        await _flush();
+        expect(h.src.loadCount, 1);
+        final timedOutCallbacks = h.src.lastCallbacks!;
+        final disposeBeforeWatchdog = h.src.disposeCount;
+
+        // Fire 20s watchdog.
+        h.timers.fireFirst();
+        expect(h.src.disposeCount, disposeBeforeWatchdog + 1);
+        expect(h.controller.status, BannerAdStatus.waiting);
+        expect(h.timers.activeDelays, [const Duration(seconds: 2)]);
+
+        // Late onLoaded / onFailed from the timed-out attempt must be ignored.
+        timedOutCallbacks.onLoaded();
+        expect(h.controller.status, BannerAdStatus.waiting);
+        expect(h.timers.activeDelays, [const Duration(seconds: 2)]);
+
+        timedOutCallbacks.onFailed(3, 'late error');
+        expect(h.controller.status, BannerAdStatus.waiting);
+        expect(h.timers.activeDelays, [const Duration(seconds: 2)]);
+
+        h.controller.dispose();
+      },
+    );
+
+    test('stop halts retries, disposes current ad, and hides banner', () async {
+      final h = _Harness();
+      h.controller.start();
+      await _flush();
+      expect(h.src.loadCount, 1);
+      final priorCallbacks = h.src.lastCallbacks!;
+      final disposeBeforeStop = h.src.disposeCount;
+
+      h.controller.stop();
+      expect(h.controller.status, BannerAdStatus.hidden);
+      expect(h.src.disposeCount, disposeBeforeStop + 1);
+      expect(h.timers.activeDelays, isEmpty);
+
+      // Late callbacks and stale timers must not restart loading.
+      priorCallbacks.onLoaded();
+      priorCallbacks.onFailed(3, 'late error');
+      h.timers.fireFirst();
+      await _flush();
+      expect(h.controller.status, BannerAdStatus.hidden);
+      expect(h.src.loadCount, 1);
+
+      // Can be restarted later (e.g. entitlement downgrade back to free).
+      h.controller.start();
+      await _flush();
+      expect(h.src.loadCount, 2);
+      expect(h.controller.status, BannerAdStatus.loading);
+
+      h.controller.dispose();
+    });
   });
 }

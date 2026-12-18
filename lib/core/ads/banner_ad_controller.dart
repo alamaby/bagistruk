@@ -108,6 +108,20 @@ class BannerAdController {
     _beginAttempt();
   }
 
+  /// Halts any in-flight load or scheduled retry and hides the banner (e.g.
+  /// when the user upgrades to Plus and ads are disabled). Can be resumed
+  /// later via [start].
+  void stop() {
+    if (_disposed) return;
+    _generation++;
+    _cancelTimers();
+    _source.disposeCurrent();
+    _fastRetriesUsed = 0;
+    _slowRetriesUsed = 0;
+    _loadAttempts = 0;
+    _setStatus(BannerAdStatus.hidden);
+  }
+
   /// Re-run the whole sequence with fresh retry counters (e.g. after the
   /// user's minor/adult status changes so a consent-configured request is
   /// re-issued).
@@ -217,12 +231,21 @@ class BannerAdController {
     _watchdogHandle = _createTimer(
       watchdogTimeout,
       () {
-        if (_disposed || _status != BannerAdStatus.loading) return;
+        if (_disposed ||
+            generation != _generation ||
+            _status != BannerAdStatus.loading) {
+          return;
+        }
         AppLogger.warn(
           'BannerAd silent-drop watchdog fired tag=$_tag '
           'attempt=$_loadAttempts (no callback within '
           '${watchdogTimeout.inSeconds}s) — retrying',
         );
+        // Invalidate the timed-out attempt and release the leaked platform
+        // BannerAd before scheduling a retry so late SDK callbacks from the
+        // timed-out request are ignored.
+        _generation++;
+        _source.disposeCurrent();
         _scheduleRetry();
       },
     );

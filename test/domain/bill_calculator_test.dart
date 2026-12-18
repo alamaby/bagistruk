@@ -418,5 +418,33 @@ void main() {
         equals(110000),
       );
     });
+
+    test('USD 3-way split of 10.00 rounds cleanly without floating-point noise', () {
+      final breakdown = calc.calculateBreakdown(
+        items: const [
+          Item(id: 'i1', billId: 'b', name: 'Snack', price: 10, qty: 1),
+        ],
+        assignments: const [
+          Assignment(id: 'a1', itemId: 'i1', participantId: 'a'),
+          Assignment(id: 'a2', itemId: 'i1', participantId: 'b'),
+          Assignment(id: 'a3', itemId: 'i1', participantId: 'c'),
+        ],
+        participants: [
+          participant('a'),
+          participant('b'),
+          participant('c'),
+        ],
+        tax: 0,
+        service: 0,
+        totalAmount: 10,
+        currencyCode: 'USD',
+      );
+
+      // Without Money.roundToCurrency on drift + adjustment, 3.33 + (10 - 9.99)
+      // produces 3.3399999999999999 in IEEE-754.
+      expect(breakdown[0].total, equals(3.33));
+      expect(breakdown[1].total, equals(3.33));
+      expect(breakdown[2].total, equals(3.34));
+    });
   });
 }
