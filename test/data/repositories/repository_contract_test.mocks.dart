@@ -187,6 +187,35 @@ class MockBillRemoteDataSource extends _i1.Mock
           as _i7.Future<_i4.BillDto>);
 
   @override
+  _i7.Future<String> createBillWithItems(
+    _i4.BillDto? bill,
+    List<_i10.ItemDto>? items,
+  ) =>
+      (super.noSuchMethod(
+            Invocation.method(#createBillWithItems, [bill, items]),
+            returnValue: _i7.Future<String>.value(
+              _i9.dummyValue<String>(
+                this,
+                Invocation.method(#createBillWithItems, [bill, items]),
+              ),
+            ),
+          )
+          as _i7.Future<String>);
+
+  @override
+  _i7.Future<String> duplicateBill(String? billId) =>
+      (super.noSuchMethod(
+            Invocation.method(#duplicateBill, [billId]),
+            returnValue: _i7.Future<String>.value(
+              _i9.dummyValue<String>(
+                this,
+                Invocation.method(#duplicateBill, [billId]),
+              ),
+            ),
+          )
+          as _i7.Future<String>);
+
+  @override
   _i7.Future<void> deleteBill(String? id) =>
       (super.noSuchMethod(
             Invocation.method(#deleteBill, [id]),

@@ -91,6 +91,19 @@ class BillRepositoryImpl implements IBillRepository {
   }
 
   @override
+  Future<Result<String>> createBillWithItems(Bill bill, List<Item> items) =>
+      guardAsync(
+        () => _ds.createBillWithItems(
+          BillDto.fromEntity(bill),
+          items.map(ItemDto.fromEntity).toList(growable: false),
+        ),
+      );
+
+  @override
+  Future<Result<String>> duplicateBill(String billId) =>
+      guardAsync(() => _ds.duplicateBill(billId));
+
+  @override
   Future<Result<Bill>> updateBill(Bill bill) => createBill(bill);
 
   @override

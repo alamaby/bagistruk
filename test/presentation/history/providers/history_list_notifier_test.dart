@@ -134,6 +134,17 @@ class FakeBillRepository implements IBillRepository {
       Result.failure(Failure.unknown('not used', null));
 
   @override
+  Future<Result<String>> createBillWithItems(
+    Bill bill,
+    List<Item> items,
+  ) async =>
+      Result.failure(Failure.unknown('not used', null));
+
+  @override
+  Future<Result<String>> duplicateBill(String billId) async =>
+      Result.failure(Failure.unknown('not used', null));
+
+  @override
   Future<Result<Bill>> updateBill(Bill bill) async =>
       Result.failure(Failure.unknown('not used', null));
 

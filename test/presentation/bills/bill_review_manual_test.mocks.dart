@@ -9,10 +9,10 @@ import 'package:bagistruk/core/error/result.dart' as _i4;
 import 'package:bagistruk/domain/entities/assignment.dart' as _i12;
 import 'package:bagistruk/domain/entities/bill.dart' as _i5;
 import 'package:bagistruk/domain/entities/bill_template.dart' as _i14;
-import 'package:bagistruk/domain/entities/deleted_bill.dart' as _i9;
+import 'package:bagistruk/domain/entities/deleted_bill.dart' as _i10;
 import 'package:bagistruk/domain/entities/history_bill_page.dart' as _i7;
 import 'package:bagistruk/domain/entities/history_summary.dart' as _i8;
-import 'package:bagistruk/domain/entities/item.dart' as _i10;
+import 'package:bagistruk/domain/entities/item.dart' as _i9;
 import 'package:bagistruk/domain/entities/participant.dart' as _i11;
 import 'package:bagistruk/domain/entities/shared_bill.dart' as _i13;
 import 'package:bagistruk/domain/repositories/i_bill_repository.dart' as _i2;
@@ -155,6 +155,35 @@ class MockIBillRepository extends _i1.Mock implements _i2.IBillRepository {
           as _i3.Future<_i4.Result<_i5.Bill>>);
 
   @override
+  _i3.Future<_i4.Result<String>> createBillWithItems(
+    _i5.Bill? bill,
+    List<_i9.Item>? items,
+  ) =>
+      (super.noSuchMethod(
+            Invocation.method(#createBillWithItems, [bill, items]),
+            returnValue: _i3.Future<_i4.Result<String>>.value(
+              _i6.dummyValue<_i4.Result<String>>(
+                this,
+                Invocation.method(#createBillWithItems, [bill, items]),
+              ),
+            ),
+          )
+          as _i3.Future<_i4.Result<String>>);
+
+  @override
+  _i3.Future<_i4.Result<String>> duplicateBill(String? billId) =>
+      (super.noSuchMethod(
+            Invocation.method(#duplicateBill, [billId]),
+            returnValue: _i3.Future<_i4.Result<String>>.value(
+              _i6.dummyValue<_i4.Result<String>>(
+                this,
+                Invocation.method(#duplicateBill, [billId]),
+              ),
+            ),
+          )
+          as _i3.Future<_i4.Result<String>>);
+
+  @override
   _i3.Future<_i4.Result<int>> checkManualBillLimit() =>
       (super.noSuchMethod(
             Invocation.method(#checkManualBillLimit, []),
@@ -207,43 +236,43 @@ class MockIBillRepository extends _i1.Mock implements _i2.IBillRepository {
           as _i3.Future<_i4.Result<void>>);
 
   @override
-  _i3.Future<_i4.Result<List<_i9.DeletedBill>>> listDeletedBills() =>
+  _i3.Future<_i4.Result<List<_i10.DeletedBill>>> listDeletedBills() =>
       (super.noSuchMethod(
             Invocation.method(#listDeletedBills, []),
-            returnValue: _i3.Future<_i4.Result<List<_i9.DeletedBill>>>.value(
-              _i6.dummyValue<_i4.Result<List<_i9.DeletedBill>>>(
+            returnValue: _i3.Future<_i4.Result<List<_i10.DeletedBill>>>.value(
+              _i6.dummyValue<_i4.Result<List<_i10.DeletedBill>>>(
                 this,
                 Invocation.method(#listDeletedBills, []),
               ),
             ),
           )
-          as _i3.Future<_i4.Result<List<_i9.DeletedBill>>>);
+          as _i3.Future<_i4.Result<List<_i10.DeletedBill>>>);
 
   @override
-  _i3.Future<_i4.Result<List<_i10.Item>>> listItems(String? billId) =>
+  _i3.Future<_i4.Result<List<_i9.Item>>> listItems(String? billId) =>
       (super.noSuchMethod(
             Invocation.method(#listItems, [billId]),
-            returnValue: _i3.Future<_i4.Result<List<_i10.Item>>>.value(
-              _i6.dummyValue<_i4.Result<List<_i10.Item>>>(
+            returnValue: _i3.Future<_i4.Result<List<_i9.Item>>>.value(
+              _i6.dummyValue<_i4.Result<List<_i9.Item>>>(
                 this,
                 Invocation.method(#listItems, [billId]),
               ),
             ),
           )
-          as _i3.Future<_i4.Result<List<_i10.Item>>>);
+          as _i3.Future<_i4.Result<List<_i9.Item>>>);
 
   @override
-  _i3.Future<_i4.Result<List<_i10.Item>>> upsertItems(List<_i10.Item>? items) =>
+  _i3.Future<_i4.Result<List<_i9.Item>>> upsertItems(List<_i9.Item>? items) =>
       (super.noSuchMethod(
             Invocation.method(#upsertItems, [items]),
-            returnValue: _i3.Future<_i4.Result<List<_i10.Item>>>.value(
-              _i6.dummyValue<_i4.Result<List<_i10.Item>>>(
+            returnValue: _i3.Future<_i4.Result<List<_i9.Item>>>.value(
+              _i6.dummyValue<_i4.Result<List<_i9.Item>>>(
                 this,
                 Invocation.method(#upsertItems, [items]),
               ),
             ),
           )
-          as _i3.Future<_i4.Result<List<_i10.Item>>>);
+          as _i3.Future<_i4.Result<List<_i9.Item>>>);
 
   @override
   _i3.Future<_i4.Result<List<_i11.Participant>>> listParticipants(

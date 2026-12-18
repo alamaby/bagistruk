@@ -228,6 +228,34 @@ class BillRemoteDataSource {
     return BillDto.fromJson(row);
   }
 
+  /// Atomically creates a bill header and all of its items in one DB
+  /// transaction via `public.create_bill_with_items`.
+  Future<String> createBillWithItems(BillDto bill, List<ItemDto> items) async {
+    final Object? res = await _client.rpc(
+      'create_bill_with_items',
+      params: {
+        'p_bill': bill.toJson(),
+        'p_items': items.map((i) => i.toJson()).toList(),
+      },
+    );
+    if (res == null) throw const FormatException('empty create bill response');
+    return res.toString();
+  }
+
+  /// Atomically clones an owned bill graph (bill, items, participants with
+  /// reset settlement, and remapped assignments) in 1 RTT via
+  /// `public.duplicate_bill`.
+  Future<String> duplicateBill(String billId) async {
+    final Object? res = await _client.rpc(
+      'duplicate_bill',
+      params: {'p_bill_id': billId},
+    );
+    if (res == null) {
+      throw const FormatException('empty duplicate bill response');
+    }
+    return res.toString();
+  }
+
   Future<void> deleteBill(String id) =>
       _client.rpc('soft_delete_bill', params: {'p_bill_id': id});
 
@@ -377,26 +405,21 @@ class BillRemoteDataSource {
     return rows.map((r) => AssignmentDto.fromJson(r)).toList(growable: false);
   }
 
+  /// Atomically replaces all assignments for [billId] inside a single DB
+  /// transaction via `public.replace_bill_assignments`.
   Future<List<AssignmentDto>> replaceAssignments(
     String billId,
     List<AssignmentDto> next,
   ) async {
-    // Replacement strategy: delete-then-insert in one transactional RPC would
-    // be ideal; for now we do it as two PostgREST calls — acceptable because
-    // assignments only change inside a single editor session.
-    final itemIds = await _client
-        .from(_items)
-        .select('id')
-        .eq('bill_id', billId);
-    final ids = itemIds.map((r) => r['id'] as String).toList();
-    if (ids.isNotEmpty) {
-      await _client.from(_assignments).delete().inFilter('item_id', ids);
-    }
-    if (next.isEmpty) return const [];
-    final rows = await _client
-        .from(_assignments)
-        .insert(next.map((a) => a.toJson()).toList())
-        .select();
-    return rows.map((r) => AssignmentDto.fromJson(r)).toList(growable: false);
+    final rows = await _client.rpc<List<dynamic>>(
+      'replace_bill_assignments',
+      params: {
+        'p_bill_id': billId,
+        'p_assignments': next.map((a) => a.toJson()).toList(),
+      },
+    );
+    return rows
+        .map((r) => AssignmentDto.fromJson(Map<String, dynamic>.from(r as Map)))
+        .toList(growable: false);
   }
 }

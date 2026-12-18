@@ -19,6 +19,7 @@ void main() {
 
   setUpAll(() {
     provideDummy<Result<void>>(const Result.success(null));
+    provideDummy<Result<String>>(const Result.success(''));
     provideDummy<Result<Bill>>(
       Result.success(
         Bill(
@@ -43,13 +44,8 @@ void main() {
     when(
       mockRepo.ensureSignedIn(),
     ).thenAnswer((_) async => const Result.success(null));
-    when(mockRepo.createBill(any)).thenAnswer(
-      (inv) async => Result.success(
-        (inv.positionalArguments.single as Bill),
-      ),
-    );
-    when(mockRepo.upsertItems(any)).thenAnswer(
-      (_) async => const Result.success(<Item>[]),
+    when(mockRepo.createBillWithItems(any, any)).thenAnswer(
+      (inv) async => Result.success((inv.positionalArguments[0] as Bill).id),
     );
   });
 
@@ -95,7 +91,8 @@ void main() {
       expect(result, isA<SaveSuccess>());
 
       final captured =
-          verify(mockRepo.createBill(captureAny)).captured.single as Bill;
+          verify(mockRepo.createBillWithItems(captureAny, any)).captured.single
+              as Bill;
       expect(captured.category, 'transport');
       expect(captured.tags, ['Kantor']);
     });
@@ -111,7 +108,8 @@ void main() {
       expect(result, isA<SaveSuccess>());
 
       final captured =
-          verify(mockRepo.createBill(captureAny)).captured.single as Bill;
+          verify(mockRepo.createBillWithItems(captureAny, any)).captured.single
+              as Bill;
       expect(captured.category, 'lain');
     });
 
@@ -124,7 +122,8 @@ void main() {
       expect(result, isA<SaveSuccess>());
 
       final captured =
-          verify(mockRepo.createBill(captureAny)).captured.single as Bill;
+          verify(mockRepo.createBillWithItems(captureAny, any)).captured.single
+              as Bill;
       expect(captured.tags, isEmpty);
     });
   });

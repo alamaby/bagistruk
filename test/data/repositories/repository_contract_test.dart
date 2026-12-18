@@ -20,6 +20,7 @@ import 'package:bagistruk/data/repositories/profile_repository_impl.dart';
 import 'package:bagistruk/data/services/ocr_service.dart';
 import 'package:bagistruk/domain/entities/auth_snapshot.dart';
 import 'package:bagistruk/domain/entities/bill.dart';
+import 'package:bagistruk/domain/entities/item.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mockito/annotations.dart';
 import 'package:mockito/mockito.dart';
@@ -137,6 +138,39 @@ void main() {
       expect(
         result.failureOrNull,
         const Failure.server(code: 403, message: 'denied'),
+      );
+    });
+
+    test('createBillWithItems maps entities to DTOs and returns id', () async {
+      const items = [
+        Item(id: 'item-1', billId: 'bill-1', name: 'Nasi', price: 25000, qty: 1),
+      ];
+      final itemDtos = items.map(ItemDto.fromEntity).toList(growable: false);
+      when(
+        dataSource.createBillWithItems(dto, itemDtos),
+      ).thenAnswer((_) async => 'bill-1');
+
+      final result = await repository.createBillWithItems(bill, items);
+
+      expect(result, const Result.success('bill-1'));
+      verify(dataSource.createBillWithItems(dto, itemDtos)).called(1);
+    });
+
+    test('duplicateBill delegates to datasource and maps errors', () async {
+      when(
+        dataSource.duplicateBill('bill-1'),
+      ).thenAnswer((_) async => 'bill-copy');
+
+      final ok = await repository.duplicateBill('bill-1');
+      expect(ok, const Result.success('bill-copy'));
+
+      when(dataSource.duplicateBill('bill-empty')).thenThrow(
+        const PostgrestException(message: 'empty_bill', code: 'P0001'),
+      );
+      final err = await repository.duplicateBill('bill-empty');
+      expect(
+        err.failureOrNull,
+        const Failure.server(code: null, message: 'empty_bill'),
       );
     });
   });

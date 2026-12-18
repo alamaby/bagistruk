@@ -81,6 +81,14 @@ class _FakeBillRepository implements IBillRepository {
   Future<Result<Bill>> createBill(Bill bill) => throw UnimplementedError();
 
   @override
+  Future<Result<String>> createBillWithItems(Bill bill, List<Item> items) =>
+      throw UnimplementedError();
+
+  @override
+  Future<Result<String>> duplicateBill(String billId) =>
+      throw UnimplementedError();
+
+  @override
   Future<Result<Bill>> updateBill(Bill bill) => throw UnimplementedError();
 
   @override

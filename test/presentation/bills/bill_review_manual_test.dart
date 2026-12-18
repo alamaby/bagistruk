@@ -20,6 +20,7 @@ void main() {
 
   setUpAll(() {
     provideDummy<Result<void>>(const Result.success(null));
+    provideDummy<Result<String>>(const Result.success(''));
     provideDummy<Result<Bill>>(
       Result.success(
         Bill(
@@ -58,30 +59,9 @@ void main() {
     when(
       mockRepo.checkManualBillLimit(),
     ).thenAnswer((_) async => const Result.success(1));
-    when(mockRepo.createBill(any)).thenAnswer(
-      (_) async => Result.success(
-        Bill(
-          id: 'bill-manual',
-          title: 'Warung Manual',
-          totalAmount: 30000,
-          currencyCode: 'IDR',
-          tax: 0,
-          service: 0,
-          createdAt: DateTime(2026),
-        ),
-      ),
-    );
-    when(mockRepo.upsertItems(any)).thenAnswer(
-      (_) async => const Result.success([
-        Item(
-          id: 'item-1',
-          billId: 'bill-manual',
-          name: 'Nasi Goreng',
-          price: 30000,
-          qty: 1,
-        ),
-      ]),
-    );
+    when(
+      mockRepo.createBillWithItems(any, any),
+    ).thenAnswer((_) async => const Result.success('bill-manual'));
   }
 
   group('OcrResult.manual', () {
@@ -189,71 +169,54 @@ void main() {
 
       final result = await n.save();
       expect(result, isA<SaveSuccess>());
+      expect((result as SaveSuccess).billId, 'bill-manual');
 
-      final captured = verify(
-        mockRepo.createBill(captureAny),
-      ).captured.cast<Bill>().single;
+      final captured =
+          verify(mockRepo.createBillWithItems(captureAny, any)).captured.single
+              as Bill;
       expect(captured.title, 'Warung Manual');
       expect(captured.totalAmount, 30000);
       expect(captured.receiptDate, isNull);
       // Single timestamp: reminder scheduling must reuse the bill's own
       // creation time, not a second drifting clock sample.
-      expect((result as SaveSuccess).createdAt, captured.createdAt);
+      expect(result.createdAt, captured.createdAt);
     });
 
-    test('upsertItems failure → saveItemsFailed and saving resets', () async {
-      when(
-        mockRepo.ensureSignedIn(),
-      ).thenAnswer((_) async => const Result.success(null));
-      when(
-        mockRepo.checkManualBillLimit(),
-      ).thenAnswer((_) async => const Result.success(1));
-      when(mockRepo.createBill(any)).thenAnswer(
-        (_) async => Result.success(
-          Bill(
-            id: 'bill-manual',
-            title: 'Warung Manual',
-            totalAmount: 30000,
-            currencyCode: 'IDR',
-            tax: 0,
-            service: 0,
-            createdAt: DateTime(2026),
-          ),
-        ),
-      );
-      when(mockRepo.upsertItems(any)).thenAnswer(
-        (_) async =>
-            const Result.failure(Failure.server(code: 500, message: 'boom')),
-      );
+    test(
+      'createBillWithItems failure → saveBillFailed and saving resets',
+      () async {
+        when(
+          mockRepo.ensureSignedIn(),
+        ).thenAnswer((_) async => const Result.success(null));
+        when(
+          mockRepo.checkManualBillLimit(),
+        ).thenAnswer((_) async => const Result.success(1));
+        when(mockRepo.createBillWithItems(any, any)).thenAnswer(
+          (_) async =>
+              const Result.failure(Failure.server(code: 500, message: 'boom')),
+        );
 
-      final n = notifier();
-      n.addItem();
-      final id = container
-          .read(billReviewFamily(OcrResult.manual()))
-          .items
-          .single
-          .localId;
-      n.updateItem(id, name: 'Nasi Goreng', price: 30000, qty: 1);
-      n.setTitle('Warung Manual');
+        final n = notifier();
+        n.addItem();
+        final id = container
+            .read(billReviewFamily(OcrResult.manual()))
+            .items
+            .single
+            .localId;
+        n.updateItem(id, name: 'Nasi Goreng', price: 30000, qty: 1);
+        n.setTitle('Warung Manual');
 
-      final first = await n.save();
-      expect(first, isA<SaveError>());
-      expect((first as SaveError).kind, SaveErrorKind.saveItemsFailed);
+        final first = await n.save();
+        expect(first, isA<SaveError>());
+        expect((first as SaveError).kind, SaveErrorKind.saveBillFailed);
 
-      // Saving flag must reset so the user can retry.
-      when(mockRepo.upsertItems(any)).thenAnswer(
-        (_) async => const Result.success([
-          Item(
-            id: 'item-1',
-            billId: 'bill-manual',
-            name: 'Nasi Goreng',
-            price: 30000,
-            qty: 1,
-          ),
-        ]),
-      );
-      final retry = await n.save();
-      expect(retry, isA<SaveSuccess>());
-    });
+        // Saving flag must reset so the user can retry.
+        when(
+          mockRepo.createBillWithItems(any, any),
+        ).thenAnswer((_) async => const Result.success('bill-manual'));
+        final retry = await n.save();
+        expect(retry, isA<SaveSuccess>());
+      },
+    );
   });
 }

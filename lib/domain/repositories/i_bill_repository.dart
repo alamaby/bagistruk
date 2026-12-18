@@ -32,6 +32,8 @@ abstract interface class IBillRepository {
   });
   Future<Result<Bill>> getBill(String id);
   Future<Result<Bill>> createBill(Bill bill);
+  Future<Result<String>> createBillWithItems(Bill bill, List<Item> items);
+  Future<Result<String>> duplicateBill(String billId);
 
   /// Manual-bill daily quota pre-check (Free 1/hari, Plus 10/hari via
   /// `app_limits`). Returns remaining quota; the RPC raises

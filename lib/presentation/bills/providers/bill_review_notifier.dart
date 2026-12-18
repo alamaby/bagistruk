@@ -243,16 +243,6 @@ class BillReviewNotifier extends _$BillReviewNotifier {
       origin: state.origin,
     );
 
-    final billRes = await repo.createBill(bill);
-    if (billRes is ResultFailure<Bill>) {
-      state = state.copyWith(saving: false);
-      AppLogger.error(
-        'BillReviewNotifier.save: createBill failed',
-        billRes.failure,
-      );
-      return SaveError(SaveErrorKind.saveBillFailed, _msg(billRes.failure));
-    }
-
     final items = state.items
         .map(
           (e) => Item(
@@ -264,18 +254,25 @@ class BillReviewNotifier extends _$BillReviewNotifier {
           ),
         )
         .toList(growable: false);
-    final itemsRes = await repo.upsertItems(items);
-    if (itemsRes is ResultFailure<List<Item>>) {
+
+    // Atomic single-RPC persistence prevents orphan 0-item bills on mid-flight
+    // network errors and still enforces the server-side manual daily quota
+    // trigger when origin == 'manual'.
+    final saveRes = await repo.createBillWithItems(bill, items);
+    if (saveRes is ResultFailure<String>) {
       state = state.copyWith(saving: false);
       AppLogger.error(
-        'BillReviewNotifier.save: upsertItems failed',
-        itemsRes.failure,
+        'BillReviewNotifier.save: createBillWithItems failed',
+        saveRes.failure,
       );
-      return SaveError(SaveErrorKind.saveItemsFailed, _msg(itemsRes.failure));
+      if (isManualLimitError(saveRes.failure)) {
+        return const SaveError(SaveErrorKind.manualBillLimit);
+      }
+      return SaveError(SaveErrorKind.saveBillFailed, _msg(saveRes.failure));
     }
 
     state = state.copyWith(saving: false);
-    return SaveSuccess(billId, createdAt);
+    return SaveSuccess((saveRes as Success<String>).data, createdAt);
   }
 
   static String _msg(Failure f) => f.toString();

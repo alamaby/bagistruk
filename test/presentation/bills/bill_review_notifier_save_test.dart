@@ -22,6 +22,7 @@ void main() {
 
   setUpAll(() {
     provideDummy<Result<void>>(const Result.success(null));
+    provideDummy<Result<String>>(const Result.success(''));
     provideDummy<Result<Bill>>(
       Result.success(
         Bill(
@@ -92,37 +93,18 @@ void main() {
       when(
         mockRepo.ensureSignedIn(),
       ).thenAnswer((_) async => const Result.success(null));
-      when(mockRepo.createBill(any)).thenAnswer(
-        (_) async => Result.success(
-          Bill(
-            id: 'bill-1',
-            title: 'Warung Test',
-            totalAmount: 25000,
-            currencyCode: 'IDR',
-            tax: 0,
-            service: 0,
-            createdAt: DateTime(2026),
-          ),
-        ),
-      );
-      when(mockRepo.upsertItems(any)).thenAnswer(
-        (_) async => const Result.success([
-          Item(
-            id: 'item-1',
-            billId: 'bill-1',
-            name: 'Nasi Goreng',
-            price: 25000,
-            qty: 1,
-          ),
-        ]),
-      );
+      when(
+        mockRepo.createBillWithItems(any, any),
+      ).thenAnswer((_) async => const Result.success('bill-1'));
 
       final result = await _notifier().save();
 
       expect(result, isA<SaveSuccess>());
+      expect((result as SaveSuccess).billId, 'bill-1');
       verify(mockRepo.ensureSignedIn()).called(1);
-      verify(mockRepo.createBill(any)).called(1);
-      verify(mockRepo.upsertItems(any)).called(1);
+      verify(mockRepo.createBillWithItems(any, any)).called(1);
+      verifyNever(mockRepo.createBill(any));
+      verifyNever(mockRepo.upsertItems(any));
     });
 
     test('session loss — ensureSignedIn fails → SaveError', () async {
@@ -138,7 +120,7 @@ void main() {
       expect((result as SaveError).kind, SaveErrorKind.saveBillFailed);
       expect(result.message, contains('Anonymous sign-in returned no user'));
       verify(mockRepo.ensureSignedIn()).called(1);
-      verifyNever(mockRepo.createBill(any));
+      verifyNever(mockRepo.createBillWithItems(any, any));
     });
 
     test(
@@ -147,75 +129,23 @@ void main() {
         when(
           mockRepo.ensureSignedIn(),
         ).thenAnswer((_) async => const Result.success(null));
-        when(mockRepo.createBill(any)).thenAnswer(
-          (_) async => Result.success(
-            Bill(
-              id: 'bill-discount',
-              title: 'Indomaret',
-              totalAmount: 46700,
-              currencyCode: 'IDR',
-              tax: 0,
-              service: 0,
-              createdAt: DateTime(2026),
-            ),
-          ),
-        );
-        when(mockRepo.upsertItems(any)).thenAnswer(
-          (_) async => const Result.success([
-            Item(
-              id: 'i1',
-              billId: 'bill-discount',
-              name: 'CMORY SQZE BLUBR 120',
-              price: 8500,
-              qty: 1,
-            ),
-            Item(
-              id: 'i2',
-              billId: 'bill-discount',
-              name: 'F.FLAG UHT BERIS 225',
-              price: 8600,
-              qty: 1,
-            ),
-            Item(
-              id: 'i3',
-              billId: 'bill-discount',
-              name: 'ULTRA KCNG HIJAU 250',
-              price: 6000,
-              qty: 1,
-            ),
-            Item(
-              id: 'i4',
-              billId: 'bill-discount',
-              name: 'KK MANTANCINO 220ML',
-              price: 8700,
-              qty: 1,
-            ),
-            Item(
-              id: 'i5',
-              billId: 'bill-discount',
-              name: 'MY BABY H&B WSH 200',
-              price: 14900,
-              qty: 1,
-            ),
-          ]),
-        );
+        when(
+          mockRepo.createBillWithItems(any, any),
+        ).thenAnswer((_) async => const Result.success('bill-discount'));
 
         final result = await _notifier(_discountOcr()).save();
 
         expect(result, isA<SaveSuccess>());
         verify(mockRepo.ensureSignedIn()).called(1);
 
-        // Verify createBill receives correct totalAmount
-        final capturedBill = verify(
-          mockRepo.createBill(captureAny),
-        ).captured.cast<Bill>().single;
+        // Verify atomic save receives correct bill + items with no negative prices.
+        final captured = verify(
+          mockRepo.createBillWithItems(captureAny, captureAny),
+        ).captured;
+        final capturedBill = captured[0] as Bill;
+        final capturedItems = captured[1] as List<Item>;
         expect(capturedBill.totalAmount, 46700);
         expect(capturedBill.title, 'Indomaret');
-
-        // Verify upsertItems receives items with no negative prices
-        final capturedItems = verify(
-          mockRepo.upsertItems(captureAny),
-        ).captured.cast<List<Item>>().single;
         expect(capturedItems.length, 5);
         expect(capturedItems.every((i) => i.price >= 0), isTrue);
         expect(
@@ -234,16 +164,15 @@ void main() {
         expect(result, isA<SaveError>());
         expect((result as SaveError).kind, SaveErrorKind.invalidItem);
         verifyNever(mockRepo.ensureSignedIn());
-        verifyNever(mockRepo.createBill(any));
-        verifyNever(mockRepo.upsertItems(any));
+        verifyNever(mockRepo.createBillWithItems(any, any));
       },
     );
 
-    test('server 42501 — createBill fails after ensureSignedIn', () async {
+    test('server 42501 — createBillWithItems fails after ensureSignedIn', () async {
       when(
         mockRepo.ensureSignedIn(),
       ).thenAnswer((_) async => const Result.success(null));
-      when(mockRepo.createBill(any)).thenAnswer(
+      when(mockRepo.createBillWithItems(any, any)).thenAnswer(
         (_) async => const Result.failure(
           Failure.server(
             code: 42501,
@@ -259,8 +188,7 @@ void main() {
       expect((result as SaveError).kind, SaveErrorKind.saveBillFailed);
       expect(result.message, contains('42501'));
       verify(mockRepo.ensureSignedIn()).called(1);
-      verify(mockRepo.createBill(any)).called(1);
-      verifyNever(mockRepo.upsertItems(any));
+      verify(mockRepo.createBillWithItems(any, any)).called(1);
     });
 
     test(
@@ -271,30 +199,9 @@ void main() {
         // tap on a slow connection.
         final gate = Completer<Result<void>>();
         when(mockRepo.ensureSignedIn()).thenAnswer((_) => gate.future);
-        when(mockRepo.createBill(any)).thenAnswer(
-          (_) async => Result.success(
-            Bill(
-              id: 'bill-1',
-              title: 'Warung Test',
-              totalAmount: 25000,
-              currencyCode: 'IDR',
-              tax: 0,
-              service: 0,
-              createdAt: DateTime(2026),
-            ),
-          ),
-        );
-        when(mockRepo.upsertItems(any)).thenAnswer(
-          (_) async => const Result.success([
-            Item(
-              id: 'item-1',
-              billId: 'bill-1',
-              name: 'Nasi Goreng',
-              price: 25000,
-              qty: 1,
-            ),
-          ]),
-        );
+        when(
+          mockRepo.createBillWithItems(any, any),
+        ).thenAnswer((_) async => const Result.success('bill-1'));
 
         final notifier = _notifier();
         final first = notifier.save(); // runs until awaiting the gate
@@ -308,8 +215,7 @@ void main() {
         expect(r1, isA<SaveSuccess>());
         // The duplicate tap must NOT have produced a second bill/item write.
         verify(mockRepo.ensureSignedIn()).called(1);
-        verify(mockRepo.createBill(any)).called(1);
-        verify(mockRepo.upsertItems(any)).called(1);
+        verify(mockRepo.createBillWithItems(any, any)).called(1);
       },
     );
 
@@ -317,38 +223,17 @@ void main() {
       when(
         mockRepo.ensureSignedIn(),
       ).thenAnswer((_) async => const Result.success(null));
-      when(mockRepo.createBill(any)).thenAnswer(
-        (_) async => Result.success(
-          Bill(
-            id: 'bill-1',
-            title: 'Warung Test',
-            totalAmount: 25000,
-            currencyCode: 'IDR',
-            tax: 0,
-            service: 0,
-            createdAt: DateTime(2026),
-          ),
-        ),
-      );
-      when(mockRepo.upsertItems(any)).thenAnswer(
-        (_) async => const Result.success([
-          Item(
-            id: 'item-1',
-            billId: 'bill-1',
-            name: 'Nasi Goreng',
-            price: 25000,
-            qty: 1,
-          ),
-        ]),
-      );
+      when(
+        mockRepo.createBillWithItems(any, any),
+      ).thenAnswer((_) async => const Result.success('bill-1'));
 
       final result = await _notifier().save();
 
       expect(result, isA<SaveSuccess>());
       verifyNever(mockRepo.checkManualBillLimit());
-      final capturedBill = verify(
-        mockRepo.createBill(captureAny),
-      ).captured.cast<Bill>().single;
+      final capturedBill =
+          verify(mockRepo.createBillWithItems(captureAny, any)).captured.single
+              as Bill;
       expect(capturedBill.origin, 'ocr');
     });
 
@@ -359,29 +244,17 @@ void main() {
       when(
         mockRepo.checkManualBillLimit(),
       ).thenAnswer((_) async => const Result.success(1));
-      when(mockRepo.createBill(any)).thenAnswer(
-        (inv) async =>
-            Result.success(inv.positionalArguments.single as Bill),
-      );
-      when(mockRepo.upsertItems(any)).thenAnswer(
-        (_) async => const Result.success([
-          Item(
-            id: 'item-1',
-            billId: 'bill-1',
-            name: 'Telur',
-            price: 5000,
-            qty: 1,
-          ),
-        ]),
+      when(mockRepo.createBillWithItems(any, any)).thenAnswer(
+        (inv) async => Result.success((inv.positionalArguments[0] as Bill).id),
       );
 
       final result = await _notifier(_manualOcr()).save();
 
       expect(result, isA<SaveSuccess>());
       verify(mockRepo.checkManualBillLimit()).called(1);
-      final capturedBill = verify(
-        mockRepo.createBill(captureAny),
-      ).captured.cast<Bill>().single;
+      final capturedBill =
+          verify(mockRepo.createBillWithItems(captureAny, any)).captured.single
+              as Bill;
       expect(capturedBill.origin, 'manual');
     });
 
@@ -403,9 +276,34 @@ void main() {
       expect(result, isA<SaveError>());
       expect((result as SaveError).kind, SaveErrorKind.manualBillLimit);
       verify(mockRepo.checkManualBillLimit()).called(1);
-      verifyNever(mockRepo.createBill(any));
-      verifyNever(mockRepo.upsertItems(any));
+      verifyNever(mockRepo.createBillWithItems(any, any));
     });
+
+    test(
+      'manual bill quota hit on atomic RPC trigger → manualBillLimit',
+      () async {
+        when(
+          mockRepo.ensureSignedIn(),
+        ).thenAnswer((_) async => const Result.success(null));
+        when(
+          mockRepo.checkManualBillLimit(),
+        ).thenAnswer((_) async => const Result.success(1));
+        when(mockRepo.createBillWithItems(any, any)).thenAnswer(
+          (_) async => const Result.failure(
+            Failure.server(
+              code: 400,
+              message: 'manual_bill_limit: max 1 manual bills per day',
+            ),
+          ),
+        );
+
+        final result = await _notifier(_manualOcr()).save();
+
+        expect(result, isA<SaveError>());
+        expect((result as SaveError).kind, SaveErrorKind.manualBillLimit);
+        verify(mockRepo.createBillWithItems(any, any)).called(1);
+      },
+    );
 
     test('manual quota check transport failure → saveBillFailed', () async {
       when(
@@ -420,7 +318,7 @@ void main() {
 
       expect(result, isA<SaveError>());
       expect((result as SaveError).kind, SaveErrorKind.saveBillFailed);
-      verifyNever(mockRepo.createBill(any));
+      verifyNever(mockRepo.createBillWithItems(any, any));
     });
   });
 }
