@@ -142,6 +142,9 @@ jobs:
       - name: Run build_runner
         run: dart run build_runner build --delete-conflicting-outputs
 
+      - name: Generate adaptive launcher icons
+        run: dart run flutter_launcher_icons
+
       - name: Build split-per-ABI release APKs
         env:
           BUILD_NAME: ${{ steps.version.outputs.build_name }}
