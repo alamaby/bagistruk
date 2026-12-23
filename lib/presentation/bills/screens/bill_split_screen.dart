@@ -167,18 +167,18 @@ class _SplitBody extends ConsumerWidget {
     final phoneCtrl = TextEditingController();
     final result =
         await showModalBottomSheet<({String name, String? phone})>(
-      context: context,
-      isScrollControlled: true,
-      showDragHandle: true,
-      builder: (ctx) => _AddPersonSheet(
-        billId: billId,
-        nameCtrl: nameCtrl,
-        phoneCtrl: phoneCtrl,
-      ),
-    ).whenComplete(() {
-      nameCtrl.dispose();
-      phoneCtrl.dispose();
-    });
+          context: context,
+          isScrollControlled: true,
+          showDragHandle: true,
+          builder: (ctx) => _AddPersonSheet(
+            billId: billId,
+            nameCtrl: nameCtrl,
+            phoneCtrl: phoneCtrl,
+          ),
+        ).whenComplete(() {
+          nameCtrl.dispose();
+          phoneCtrl.dispose();
+        });
     if (result == null) return;
     if (result.name.trim().isEmpty) return;
     final err = await _notifier(
@@ -334,18 +334,22 @@ class _Header extends StatelessWidget {
                     : Colors.orange.shade700,
               ),
               SizedBox(width: 6.w),
-              Text(
-                allAssigned
-                    ? AppL10n.of(context).billSplitAllAssigned
-                    : AppL10n.of(context).billSplitUnassigned(
-                        currency.format(unassignedSubtotal),
-                      ),
-                style: TextStyle(
-                  fontSize: 13.sp,
-                  fontWeight: FontWeight.w500,
-                  color: allAssigned
-                      ? Colors.green.shade800
-                      : Colors.orange.shade900,
+              Expanded(
+                child: Text(
+                  allAssigned
+                      ? AppL10n.of(context).billSplitAllAssigned
+                      : AppL10n.of(context).billSplitUnassigned(
+                          currency.format(unassignedSubtotal),
+                        ),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 13.sp,
+                    fontWeight: FontWeight.w500,
+                    color: allAssigned
+                        ? Colors.green.shade800
+                        : Colors.orange.shade900,
+                  ),
                 ),
               ),
             ],
@@ -440,8 +444,8 @@ class _ItemRow extends StatelessWidget {
                     fontWeight: FontWeight.w600,
                   ),
                 ),
-                ],
-              ),
+              ],
+            ),
           ),
         ),
       ),
@@ -492,15 +496,15 @@ class _AddPersonSheetState extends ConsumerState<_AddPersonSheet> {
       final phone = rawPhone == null
           ? null
           : PhoneFormatter.pretty(rawPhone).isEmpty
-              ? null
-              : PhoneFormatter.pretty(rawPhone);
+          ? null
+          : PhoneFormatter.pretty(rawPhone);
       final name = contact.fullName?.trim().isNotEmpty == true
           ? contact.fullName!.trim()
           : null;
       if (name == null && phone == null) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(l10n.participantImportNoPhone)),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(l10n.participantImportNoPhone)));
         return;
       }
       // Fields already filled: ask before overwriting instead of silently
@@ -592,9 +596,7 @@ class _AddPersonSheetState extends ConsumerState<_AddPersonSheet> {
                           ? SizedBox(
                               width: 20,
                               height: 20,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2,
-                              ),
+                              child: CircularProgressIndicator(strokeWidth: 2),
                             )
                           : const Icon(Icons.contacts_outlined),
                       tooltip: l10n.participantImportFromContacts,
@@ -614,14 +616,10 @@ class _AddPersonSheetState extends ConsumerState<_AddPersonSheet> {
                       context: context,
                       builder: (ctx) => AlertDialog(
                         title: Text(
-                          AppL10n.of(
-                            ctx,
-                          ).billSplitOverwriteContactTitle,
+                          AppL10n.of(ctx).billSplitOverwriteContactTitle,
                         ),
                         content: Text(
-                          AppL10n.of(
-                            ctx,
-                          ).billSplitOverwriteContactBody,
+                          AppL10n.of(ctx).billSplitOverwriteContactBody,
                         ),
                         actions: [
                           TextButton(
@@ -631,9 +629,7 @@ class _AddPersonSheetState extends ConsumerState<_AddPersonSheet> {
                           FilledButton(
                             onPressed: () => Navigator.pop(ctx, true),
                             child: Text(
-                              AppL10n.of(
-                                ctx,
-                              ).billSplitOverwriteContactConfirm,
+                              AppL10n.of(ctx).billSplitOverwriteContactConfirm,
                             ),
                           ),
                         ],
@@ -792,92 +788,104 @@ class _ParticipantBar extends StatelessWidget {
             SizedBox(
               height: 108.h,
               child: Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              // Scrollable participants area — takes whatever space is left
-              // after the pinned add button so it never pushes the button off
-              // screen, regardless of participant count.
-              Expanded(
-                child: ListView.separated(
-                  scrollDirection: Axis.horizontal,
-                  padding: EdgeInsets.fromLTRB(16.w, 8.h, 8.w, 8.h),
-                  itemCount: participants.length,
-                  separatorBuilder: (_, _) => SizedBox(width: 12.w),
-                  itemBuilder: (context, i) {
-                    final p = participants[i];
-                    final active = p.id == selectedId;
-                    final avatar = ParticipantAvatar(
-                      id: p.id,
-                      name: p.name,
-                      size: 52,
-                      active: active,
-                      onTap: () => onSelect(p.id),
-                    );
-                    return Center(
-                      child: GestureDetector(
-                        onLongPress: () => onRemove(p),
-                        child: Semantics(
-                          label: l10n.billSplitParticipantBarHint,
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              active
-                                  ? avatar
-                                      .animate(
-                                        key: ValueKey('avatar-${p.id}-active'),
-                                        onPlay: (c) => c.repeat(reverse: true),
-                                      )
-                                      .scaleXY(
-                                        begin: 1.0,
-                                        end: 1.06,
-                                        duration: 700.ms,
-                                        curve: Curves.easeInOut,
-                                      )
-                                  : avatar
-                                      .animate(
-                                        key: ValueKey('avatar-${p.id}-idle'),
-                                      )
-                                      .fadeIn(duration: 200.ms),
-                              SizedBox(height: 4.h),
-                              SizedBox(
-                                width: 60.w,
-                                child: Text(
-                                  p.name,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  textAlign: TextAlign.center,
-                                  style: TextStyle(
-                                    fontSize: 11.sp,
-                                    fontWeight: active
-                                        ? FontWeight.w700
-                                        : FontWeight.w500,
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  // Scrollable participants area — takes whatever space is left
+                  // after the pinned add button so it never pushes the button off
+                  // screen, regardless of participant count.
+                  Expanded(
+                    child: ListView.separated(
+                      scrollDirection: Axis.horizontal,
+                      padding: EdgeInsets.fromLTRB(16.w, 8.h, 8.w, 8.h),
+                      itemCount: participants.length,
+                      separatorBuilder: (_, _) => SizedBox(width: 12.w),
+                      itemBuilder: (context, i) {
+                        final p = participants[i];
+                        final active = p.id == selectedId;
+                        final avatar = ParticipantAvatar(
+                          id: p.id,
+                          name: p.name,
+                          size: 52,
+                          active: active,
+                          onTap: () => onSelect(p.id),
+                        );
+                        return Center(
+                          child: GestureDetector(
+                            onLongPress: () => onRemove(p),
+                            child: Semantics(
+                              label: l10n.billSplitParticipantBarHint,
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  active
+                                      ? avatar
+                                            .animate(
+                                              key: ValueKey(
+                                                'avatar-${p.id}-active',
+                                              ),
+                                              onPlay: (c) =>
+                                                  c.repeat(reverse: true),
+                                            )
+                                            .scaleXY(
+                                              begin: 1.0,
+                                              end: 1.06,
+                                              duration: 700.ms,
+                                              curve: Curves.easeInOut,
+                                            )
+                                      : avatar
+                                            .animate(
+                                              key: ValueKey(
+                                                'avatar-${p.id}-idle',
+                                              ),
+                                            )
+                                            .fadeIn(duration: 200.ms),
+                                  SizedBox(height: 4.h),
+                                  SizedBox(
+                                    width: 60.w,
+                                    child: Text(
+                                      p.name,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      textAlign: TextAlign.center,
+                                      style: TextStyle(
+                                        fontSize: 11.sp,
+                                        fontWeight: active
+                                            ? FontWeight.w700
+                                            : FontWeight.w500,
+                                      ),
+                                    ),
                                   ),
-                                ),
+                                ],
                               ),
-                            ],
+                            ),
                           ),
-                        ),
-                      ),
-                    );
-                  },
-                ),
+                        );
+                      },
+                    ),
+                  ),
+                  // Pinned divider + add button — always visible at the right
+                  // edge no matter how many participants exist.
+                  Container(
+                    width: 1,
+                    height: 64.h,
+                    color: scheme.outlineVariant,
+                  ),
+                  Padding(
+                    padding: EdgeInsets.symmetric(
+                      horizontal: 12.w,
+                      vertical: 8.h,
+                    ),
+                    child: _AddButton(onTap: onAdd),
+                  ),
+                ],
               ),
-              // Pinned divider + add button — always visible at the right
-              // edge no matter how many participants exist.
-              Container(width: 1, height: 64.h, color: scheme.outlineVariant),
-              Padding(
-                padding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 8.h),
-                child: _AddButton(onTap: onAdd),
-              ),
-            ],
-          ),
+            ),
+          ],
         ),
-        ],
       ),
-    ),
-  );
-}
+    );
   }
+}
 
 class _AddButton extends StatelessWidget {
   const _AddButton({required this.onTap});

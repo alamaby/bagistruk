@@ -613,11 +613,15 @@ class _HeaderCard extends StatelessWidget {
                   color: scheme.onSurfaceVariant,
                 ),
                 SizedBox(width: 6.w),
-                Text(
-                  l10n.billDetailPaidProgress(paidCount, totalCount),
-                  style: TextStyle(
-                    fontSize: 12.sp,
-                    color: scheme.onSurfaceVariant,
+                Expanded(
+                  child: Text(
+                    l10n.billDetailPaidProgress(paidCount, totalCount),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 12.sp,
+                      color: scheme.onSurfaceVariant,
+                    ),
                   ),
                 ),
               ],
