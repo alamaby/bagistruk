@@ -1,9 +1,17 @@
-// Performance baseline tests — Phase A (print only).
+// Performance baseline tests with CI-safe regression budgets.
 //
-// Run: flutter test --tags perf
+// Run: flutter test --tags perf test/performance_baselines.dart
 //
-// After running, record the output and set budget = baseline × 5.
-// Then update each test's expect(lessThan(Duration(...))).
+// Local baseline recorded on Windows (2026-12-23); each budget is set to at
+// least max(baseline * 10, 500 ms) so shared CI runners tolerate normal jitter
+// while still failing on catastrophic algorithmic regressions:
+//   - normalize_x_10k:        53 ms -> budget 1000 ms
+//   - matchesQuery_x_22k:     27 ms -> budget 1000 ms
+//   - definitionOf_x_10k:     14 ms -> budget 1000 ms
+//   - resolveLocale_x_100k:  380 ms -> budget 5000 ms
+//   - validators_x_10k:       27 ms -> budget 1000 ms
+//   - guardAsync_x_100k:    2517 ms -> budget 30000 ms
+//   - fromProfileRow_x_100k:  41 ms -> budget 1000 ms
 
 // ignore_for_file: avoid_print
 
@@ -28,7 +36,7 @@ void main() {
       }
       sw.stop();
       print('normalize_x_10k: ${sw.elapsedMilliseconds} ms');
-      // TODO(perf): add expect(sw.elapsed, lessThan(Duration(...)))
+      expect(sw.elapsed, lessThan(const Duration(seconds: 1)));
     }, tags: ['perf']);
 
     test('CurrencyFormatter.matchesQuery throughput', () {
@@ -41,7 +49,7 @@ void main() {
       }
       sw.stop();
       print('matchesQuery_x_22k: ${sw.elapsedMilliseconds} ms');
-      // TODO(perf): add expect(sw.elapsed, lessThan(Duration(...)))
+      expect(sw.elapsed, lessThan(const Duration(seconds: 1)));
     }, tags: ['perf']);
 
     test('CurrencyFormatter.definitionOf throughput', () {
@@ -51,7 +59,7 @@ void main() {
       }
       sw.stop();
       print('definitionOf_x_10k: ${sw.elapsedMilliseconds} ms');
-      // TODO(perf): add expect(sw.elapsed, lessThan(Duration(...)))
+      expect(sw.elapsed, lessThan(const Duration(seconds: 1)));
     }, tags: ['perf']);
 
     test('DeviceLocaleDefaults.resolveLanguage + resolveCurrency throughput', () {
@@ -67,7 +75,7 @@ void main() {
       }
       sw.stop();
       print('resolveLocale_x_100k: ${sw.elapsedMilliseconds} ms');
-      // TODO(perf): add expect(sw.elapsed, lessThan(Duration(...)))
+      expect(sw.elapsed, lessThan(const Duration(seconds: 5)));
     }, tags: ['perf']);
 
     test('validateEmail + validatePassword throughput', () {
@@ -78,7 +86,7 @@ void main() {
       }
       sw.stop();
       print('validators_x_10k: ${sw.elapsedMilliseconds} ms');
-      // TODO(perf): add expect(sw.elapsed, lessThan(Duration(...)))
+      expect(sw.elapsed, lessThan(const Duration(seconds: 1)));
     }, tags: ['perf']);
 
     test('guardAsync success path throughput', () async {
@@ -88,7 +96,7 @@ void main() {
       }
       sw.stop();
       print('guardAsync_x_100k: ${sw.elapsedMilliseconds} ms');
-      // TODO(perf): add expect(sw.elapsed, lessThan(Duration(...)))
+      expect(sw.elapsed, lessThan(const Duration(seconds: 30)));
     }, tags: ['perf']);
 
     test('TransferBankInfo.fromProfileRow throughput', () {
@@ -103,7 +111,7 @@ void main() {
       }
       sw.stop();
       print('fromProfileRow_x_100k: ${sw.elapsedMilliseconds} ms');
-      // TODO(perf): add expect(sw.elapsed, lessThan(Duration(...)))
+      expect(sw.elapsed, lessThan(const Duration(seconds: 1)));
     }, tags: ['perf']);
   });
 }
