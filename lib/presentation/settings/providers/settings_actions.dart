@@ -48,12 +48,10 @@ Future<Result<void>> performLogout(WidgetRef ref) async {
   _invalidateUserScopedProviders(ref);
 
   // Business rule: re-establishing a fresh anonymous session is best-effort
-  // so offline logout still completes cleanly instead of throwing an unhandled
-  // network exception; a new anonymous session will be created lazily when
-  // connectivity returns.
-  try {
-    await ref.read(authRemoteDataSourceProvider).ensureSignedIn();
-  } catch (_) {}
+  // so offline logout still completes cleanly; IAuthRepository.ensureSignedIn
+  // returns a non-throwing Result, and a new anonymous session will be created
+  // lazily when connectivity returns.
+  await auth.ensureSignedIn();
 
   return res;
 }

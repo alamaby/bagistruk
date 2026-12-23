@@ -1,6 +1,5 @@
 import 'package:bagistruk/core/error/failure.dart';
 import 'package:bagistruk/core/error/result.dart';
-import 'package:bagistruk/data/datasources/auth_remote_datasource.dart';
 import 'package:bagistruk/data/providers.dart';
 import 'package:bagistruk/data/services/saved_participants_cache.dart';
 import 'package:bagistruk/domain/entities/auth_snapshot.dart';
@@ -30,8 +29,10 @@ class _FakeAuthRepository extends Fake implements IAuthRepository {
 
   String? userId;
   int signOutCalls = 0;
+  int ensureSignedInCalls = 0;
   int deleteAccountCalls = 0;
   Result<void> signOutResult = const Result.success(null);
+  Result<String> ensureSignedInResult = const Result.success('anon-new');
   Result<void> deleteAccountResult = const Result.success(null);
 
   @override
@@ -44,22 +45,15 @@ class _FakeAuthRepository extends Fake implements IAuthRepository {
   }
 
   @override
+  Future<Result<String>> ensureSignedIn() async {
+    ensureSignedInCalls++;
+    return ensureSignedInResult;
+  }
+
+  @override
   Future<Result<void>> deleteAccount() async {
     deleteAccountCalls++;
     return deleteAccountResult;
-  }
-}
-
-class _FakeAuthRemoteDataSource extends Fake implements AuthRemoteDataSource {
-  int ensureSignedInCalls = 0;
-  Object? ensureSignedInError;
-
-  @override
-  Future<String> ensureSignedIn() async {
-    ensureSignedInCalls++;
-    final error = ensureSignedInError;
-    if (error != null) throw error;
-    return 'anon-new';
   }
 }
 
@@ -178,14 +172,12 @@ final _insightQuery = (
 
 void main() {
   late _FakeAuthRepository fakeAuthRepo;
-  late _FakeAuthRemoteDataSource fakeAuthDs;
   late _FakeSavedParticipantsCache fakeCache;
   late _FakeProfileRepository fakeProfileRepo;
   late _FakeBillRepository fakeBillRepo;
 
   setUp(() {
     fakeAuthRepo = _FakeAuthRepository(userId: 'user-1');
-    fakeAuthDs = _FakeAuthRemoteDataSource();
     fakeCache = _FakeSavedParticipantsCache();
     fakeProfileRepo = _FakeProfileRepository();
     fakeBillRepo = _FakeBillRepository();
@@ -206,7 +198,6 @@ void main() {
             ),
           ),
           authRepositoryProvider.overrideWithValue(fakeAuthRepo),
-          authRemoteDataSourceProvider.overrideWithValue(fakeAuthDs),
           savedParticipantsCacheProvider.overrideWith((ref) async => fakeCache),
           profileRepositoryProvider.overrideWithValue(fakeProfileRepo),
           billRepositoryProvider.overrideWithValue(fakeBillRepo),
@@ -232,9 +223,11 @@ void main() {
 
   group('performLogout', () {
     testWidgets(
-      'completes cleanly when ensureSignedIn throws offline, clears cache, and invalidates user-scoped providers',
+      'completes cleanly when ensureSignedIn returns failure offline, clears cache, and invalidates user-scoped providers',
       (tester) async {
-        fakeAuthDs.ensureSignedInError = Exception('SocketException: offline');
+        fakeAuthRepo.ensureSignedInResult = const Result.failure(
+          Failure.network('SocketException: offline'),
+        );
 
         final ref = await pumpHost(tester);
         final profileBefore = fakeProfileRepo.getCurrentProfileCalls;
@@ -248,7 +241,7 @@ void main() {
 
         expect(res, isA<Success<void>>());
         expect(fakeAuthRepo.signOutCalls, 1);
-        expect(fakeAuthDs.ensureSignedInCalls, 1);
+        expect(fakeAuthRepo.ensureSignedInCalls, 1);
         expect(fakeCache.clearedUserIds, ['user-1']);
         expect(
           fakeProfileRepo.getCurrentProfileCalls,

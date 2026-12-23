@@ -329,6 +329,21 @@ class BillRemoteDataSource {
     params: {'p_token_id': tokenId},
   );
 
+  /// Returns the newest active (non-revoked, non-expired) share token row for
+  /// [billId], or `null` when none exists.
+  Future<Map<String, dynamic>?> getActiveShareToken(String billId) async {
+    final rows = await _client
+        .from('bill_share_tokens')
+        .select('id,expires_at')
+        .eq('bill_id', billId)
+        .isFilter('revoked_at', null)
+        .gt('expires_at', DateTime.now().toUtc().toIso8601String())
+        .order('created_at', ascending: false)
+        .limit(1);
+    if (rows.isEmpty) return null;
+    return Map<String, dynamic>.from(rows.first);
+  }
+
   /// Global quota for pre-create warnings (`my_share_token_quota`).
   /// Returns null only on an empty response; errors propagate to the caller
   /// so the UI can fall back to generic warnings.

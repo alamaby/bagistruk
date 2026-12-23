@@ -50,7 +50,7 @@ final class BillShareLinkProvider
   }
 }
 
-String _$billShareLinkHash() => r'f914834fecdd25aefa3bc53b7eb53ccf1f212099';
+String _$billShareLinkHash() => r'42b26189344db00c8c75ba5e3cd59fdd40b0fbe2';
 
 final class BillShareLinkFamily extends $Family
     with

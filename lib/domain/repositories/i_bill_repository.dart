@@ -69,6 +69,10 @@ abstract interface class IBillRepository {
     required String billId,
     required String tokenHash,
   });
+
+  /// Returns the newest active (non-revoked, non-expired) share token for
+  /// [billId], or `null` when none exists.
+  Future<Result<BillShareLink?>> getActiveShareToken(String billId);
   Future<Result<void>> revokeShareToken(String tokenId);
   Future<Result<ShareQuota?>> getShareQuota();
   Future<Result<SharedBill?>> resolveShareToken(String tokenHash);

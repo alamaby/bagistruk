@@ -384,6 +384,21 @@ class MockIBillRepository extends _i1.Mock implements _i2.IBillRepository {
           as _i3.Future<_i4.Result<_i13.BillShareLink>>);
 
   @override
+  _i3.Future<_i4.Result<_i13.BillShareLink?>> getActiveShareToken(
+    String? billId,
+  ) =>
+      (super.noSuchMethod(
+            Invocation.method(#getActiveShareToken, [billId]),
+            returnValue: _i3.Future<_i4.Result<_i13.BillShareLink?>>.value(
+              _i6.dummyValue<_i4.Result<_i13.BillShareLink?>>(
+                this,
+                Invocation.method(#getActiveShareToken, [billId]),
+              ),
+            ),
+          )
+          as _i3.Future<_i4.Result<_i13.BillShareLink?>>);
+
+  @override
   _i3.Future<_i4.Result<void>> revokeShareToken(String? tokenId) =>
       (super.noSuchMethod(
             Invocation.method(#revokeShareToken, [tokenId]),

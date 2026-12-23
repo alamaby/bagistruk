@@ -317,6 +317,14 @@ class MockBillRemoteDataSource extends _i1.Mock
           as _i7.Future<void>);
 
   @override
+  _i7.Future<Map<String, dynamic>?> getActiveShareToken(String? billId) =>
+      (super.noSuchMethod(
+            Invocation.method(#getActiveShareToken, [billId]),
+            returnValue: _i7.Future<Map<String, dynamic>?>.value(),
+          )
+          as _i7.Future<Map<String, dynamic>?>);
+
+  @override
   _i7.Future<Map<String, dynamic>?> getShareQuota() =>
       (super.noSuchMethod(
             Invocation.method(#getShareQuota, []),

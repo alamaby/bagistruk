@@ -141,6 +141,17 @@ class BillRepositoryImpl implements IBillRepository {
   });
 
   @override
+  Future<Result<BillShareLink?>> getActiveShareToken(String billId) =>
+      guardAsync(() async {
+        final row = await _ds.getActiveShareToken(billId);
+        if (row == null) return null;
+        return BillShareLink(
+          tokenId: row['id'].toString(),
+          expiresAt: DateTime.parse(row['expires_at'].toString()),
+        );
+      });
+
+  @override
   Future<Result<ShareQuota?>> getShareQuota() => guardAsync(() async {
     final json = await _ds.getShareQuota();
     if (json == null) return null;

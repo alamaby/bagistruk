@@ -30,6 +30,7 @@ void main() {
         ),
       ),
     );
+    provideDummy<Result<shared_bill.BillShareLink?>>(const Result.success(null));
     provideDummy<Result<void>>(const Result.success(null));
     provideDummy<Result<shared_bill.ShareQuota?>>(const Result.success(null));
   });
@@ -71,6 +72,54 @@ void main() {
       ),
     );
   }
+
+  group('BillShareLink.load', () {
+    test('stores active share token when repository returns one', () async {
+      final expiresAt = DateTime.utc(2026, 9, 9);
+      when(mockRepo.getActiveShareToken(billId)).thenAnswer(
+        (_) async => Result.success(
+          shared_bill.BillShareLink(
+            tokenId: 'active-token',
+            expiresAt: expiresAt,
+          ),
+        ),
+      );
+
+      await notifier().load(billId);
+
+      final state = container.read(billShareLinkFamily(billId));
+      expect(state.hasValue, isTrue);
+      expect(state.value?.tokenId, 'active-token');
+      expect(state.value?.expiresAt, expiresAt);
+      expect(state.value?.lastLink, isNull);
+    });
+
+    test('stores null when no active share token exists', () async {
+      when(
+        mockRepo.getActiveShareToken(billId),
+      ).thenAnswer((_) async => const Result.success(null));
+
+      await notifier().load(billId);
+
+      final state = container.read(billShareLinkFamily(billId));
+      expect(state.hasValue, isTrue);
+      expect(state.value, isNull);
+    });
+
+    test('transitions to AsyncError when repository returns failure', () async {
+      when(mockRepo.getActiveShareToken(billId)).thenAnswer(
+        (_) async => const Result.failure(
+          Failure.server(code: 500, message: 'boom'),
+        ),
+      );
+
+      await notifier().load(billId);
+
+      final state = container.read(billShareLinkFamily(billId));
+      expect(state.hasError, isTrue);
+      expect(state.error, isA<Failure>());
+    });
+  });
 
   group('BillShareLink.createAndCopy', () {
     test('success stores tokenId/expiry/lastLink and returns link', () async {

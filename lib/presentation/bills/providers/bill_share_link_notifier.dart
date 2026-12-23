@@ -4,7 +4,6 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../../../core/billing/share_link_token.dart';
 import '../../../core/error/result.dart';
-import '../../../core/network/supabase_client_provider.dart';
 import '../../../core/utils/app_logger.dart';
 import '../../../data/providers.dart';
 import '../../../domain/entities/shared_bill.dart';
@@ -62,20 +61,17 @@ class BillShareLink extends _$BillShareLink {
   Future<void> load(String billId) async {
     state = const AsyncLoading();
     state = await AsyncValue.guard(() async {
-      final client = ref.read(supabaseClientProvider);
-      final rows = await client
-          .from('bill_share_tokens')
-          .select('id,expires_at')
-          .eq('bill_id', billId)
-          .isFilter('revoked_at', null)
-          .gt('expires_at', DateTime.now().toUtc().toIso8601String())
-          .order('created_at', ascending: false)
-          .limit(1);
-      if (rows.isEmpty) return null;
-      return BillShareState(
-        tokenId: rows.first['id'].toString(),
-        expiresAt: DateTime.parse(rows.first['expires_at'].toString()),
-      );
+      final res = await ref.read(billRepositoryProvider).getActiveShareToken(billId);
+      return switch (res) {
+        ResultFailure(:final failure) => throw failure,
+        Success(:final data) =>
+          data == null
+              ? null
+              : BillShareState(
+                  tokenId: data.tokenId,
+                  expiresAt: data.expiresAt,
+                ),
+      };
     });
     if (state.hasError) {
       AppLogger.error('BillShareLink.load failed', state.error);

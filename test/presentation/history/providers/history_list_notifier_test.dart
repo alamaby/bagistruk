@@ -199,6 +199,9 @@ class FakeBillRepository implements IBillRepository {
       {required String billId, required String tokenHash}) =>
       throw UnimplementedError();
   @override
+  Future<Result<BillShareLink?>> getActiveShareToken(String billId) =>
+      throw UnimplementedError();
+  @override
   Future<Result<void>> revokeShareToken(String tokenId) =>
       throw UnimplementedError();
   @override
