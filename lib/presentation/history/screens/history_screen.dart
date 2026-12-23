@@ -7,12 +7,9 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
 import '../../../core/billing/plus_feature_limits.dart';
-import '../../../core/error/result.dart';
 import '../../../core/format/app_format.dart';
 import '../../../core/format/currency_formatter.dart';
 import '../../../core/router/routes.dart';
-import '../../../core/utils/app_logger.dart';
-import '../../../data/services/settlement_reminder_service.dart';
 import '../../../domain/entities/bill_payment_status.dart';
 import '../../../domain/entities/ocr_result.dart';
 import '../../../domain/entities/history_summary.dart';
@@ -23,8 +20,10 @@ import '../../ads/widgets/banner_ad_widget.dart';
 import '../../credits/providers/ocr_credit_status_provider.dart';
 import '../../insights/providers/monthly_spending_insight_provider.dart';
 import '../../settings/providers/preferences_providers.dart';
+import '../../shared/widgets/failure_view.dart';
 import '../../shared/widgets/plus_info_icon.dart';
-import '../../bills/providers/bill_duplicator_provider.dart';
+import '../../bills/utils/bill_duplicate_action.dart';
+import '../../bills/utils/bill_reminder_sync.dart';
 import '../../bills/widgets/bill_templates_sheet.dart';
 import '../providers/history_filter_notifier.dart';
 import '../utils/bill_category.dart';
@@ -370,7 +369,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
               else if (historyState.initialFailure != null)
                 SliverFillRemaining(
                   hasScrollBody: false,
-                  child: _ErrorView(
+                  child: FailureView.message(
                     message: historyFailureMessage(
                       historyState.initialFailure!,
                       l10n,
@@ -450,8 +449,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                               tooltip: l10n.billDuplicateTooltip,
                               onPressed: _duplicatingIds.contains(bill.id)
                                   ? null
-                                  : () =>
-                                        _duplicateBill(context, ref, bill.id),
+                                  : () => _duplicateBill(context, ref, bill.id),
                               icon: _duplicatingIds.contains(bill.id)
                                   ? SizedBox(
                                       width: 20.w,
@@ -542,29 +540,9 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
     WidgetRef ref,
     String billId,
   ) async {
-    final l10n = AppL10n.of(context);
     setState(() => _duplicatingIds.add(billId));
     try {
-      final res = await ref.read(billDuplicatorProvider).duplicate(billId);
-      if (!context.mounted) return;
-      switch (res) {
-        case ResultFailure():
-          ScaffoldMessenger.of(context)
-            ..hideCurrentSnackBar()
-            ..showSnackBar(SnackBar(content: Text(l10n.billDuplicateFailed)));
-        case Success(:final data):
-          ref.invalidate(historyListProvider);
-          ScaffoldMessenger.of(context)
-            ..hideCurrentSnackBar()
-            ..showSnackBar(SnackBar(content: Text(l10n.billDuplicateSuccess)));
-          // Fire-and-forget: navigation owns its own lifecycle.
-          unawaited(
-            context.pushNamed(
-              Routes.billDetailName,
-              pathParameters: {'billId': data},
-            ),
-          );
-      }
+      await duplicateBillWithFeedback(context, ref, billId);
     } finally {
       if (mounted) setState(() => _duplicatingIds.remove(billId));
     }
@@ -616,14 +594,11 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
         .deleteBill(billId);
     if (deleted) {
       // Deleted bills must not keep firing reminders (best-effort).
-      unawaited(() async {
-        try {
-          final svc = await ref.read(settlementReminderServiceProvider.future);
-          await svc.cancelForBill(billId);
-        } catch (e) {
-          AppLogger.error('HistoryScreen.reminderCancel failed', e);
-        }
-      }());
+      cancelBillReminder(
+        ref,
+        billId: billId,
+        logTag: 'HistoryScreen.reminderCancel failed',
+      );
     }
     if (!context.mounted) return deleted;
     ScaffoldMessenger.of(context)
@@ -2567,40 +2542,6 @@ class _FilteredEmptyState extends StatelessWidget {
               onPressed: onReset,
               child: Text(l10n.historyFilterReset),
             ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _ErrorView extends StatelessWidget {
-  const _ErrorView({required this.message, required this.onRetry});
-  final String message;
-  final VoidCallback onRetry;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppL10n.of(context);
-    return Center(
-      child: Padding(
-        padding: EdgeInsets.all(24.w),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              Icons.error_outline,
-              color: Theme.of(context).colorScheme.error,
-              size: 48.r,
-            ),
-            SizedBox(height: 12.h),
-            Text(
-              message,
-              textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 14.sp),
-            ),
-            SizedBox(height: 16.h),
-            FilledButton.tonal(onPressed: onRetry, child: Text(l10n.retry)),
           ],
         ),
       ),

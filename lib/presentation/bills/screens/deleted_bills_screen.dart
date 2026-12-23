@@ -13,6 +13,7 @@ import '../../../core/router/routes.dart';
 import '../../../domain/entities/deleted_bill.dart';
 import '../../../l10n/generated/app_l10n.dart';
 import '../../credits/providers/ocr_credit_status_provider.dart';
+import '../../shared/widgets/failure_view.dart';
 import '../../shared/widgets/plus_info_icon.dart';
 import '../providers/bill_list_notifier.dart';
 
@@ -38,7 +39,8 @@ class DeletedBillsScreen extends ConsumerWidget {
           ? _LockedView(onUpgrade: () => context.goNamed(Routes.settingsName))
           : deletedBills.when(
               loading: () => const Center(child: CircularProgressIndicator()),
-              error: (_, _) => _ErrorView(
+              error: (_, _) => FailureView.message(
+                message: l10n.errorGeneric,
                 onRetry: () =>
                     ref.read(deletedBillListProvider.notifier).refresh(),
               ),
@@ -89,10 +91,9 @@ class DeletedBillsScreen extends ConsumerWidget {
       Success<void>() => l10n.deletedBillRestored,
       // Typed match on the server message contract (not `toString()`, whose
       // freezed format is not a stability guarantee).
-      ResultFailure(:final failure) when failure is ServerFailure &&
-              failure.message.contains(
-                'deleted_bill_not_found_or_expired',
-              ) =>
+      ResultFailure(:final failure)
+          when failure is ServerFailure &&
+              failure.message.contains('deleted_bill_not_found_or_expired') =>
         l10n.deletedBillExpiredError,
       ResultFailure() => l10n.errorGeneric,
     };
@@ -115,12 +116,11 @@ class _DeletedBillTile extends StatelessWidget {
     final dateFormat = AppFormat.longDate(
       AppFormat.intlLocaleOf(Localizations.localeOf(context)),
     );
-    final deletedAt = '${dateFormat.format(bill.deletedAt)}'
+    final deletedAt =
+        '${dateFormat.format(bill.deletedAt)}'
         ' ${DateFormat.Hm(AppFormat.intlLocaleOf(Localizations.localeOf(context))).format(bill.deletedAt)}';
     final expiresAt = dateFormat.format(bill.deleteExpiresAt);
-    final daysLeft = PlusFeatureLimits.trashDaysRemaining(
-      bill.deleteExpiresAt,
-    );
+    final daysLeft = PlusFeatureLimits.trashDaysRemaining(bill.deleteExpiresAt);
 
     return Card(
       child: ListTile(
@@ -211,36 +211,6 @@ class _EmptyView extends StatelessWidget {
           style: TextStyle(fontSize: 14.sp),
         ),
       ],
-    );
-  }
-}
-
-class _ErrorView extends StatelessWidget {
-  const _ErrorView({required this.onRetry});
-
-  final VoidCallback onRetry;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppL10n.of(context);
-    return Center(
-      child: Padding(
-        padding: EdgeInsets.all(24.w),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              Icons.error_outline,
-              color: Theme.of(context).colorScheme.error,
-              size: 48.r,
-            ),
-            SizedBox(height: 12.h),
-            Text(l10n.errorGeneric, textAlign: TextAlign.center),
-            SizedBox(height: 16.h),
-            FilledButton.tonal(onPressed: onRetry, child: Text(l10n.retry)),
-          ],
-        ),
-      ),
     );
   }
 }

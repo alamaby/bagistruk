@@ -12,12 +12,10 @@ import 'package:share_plus/share_plus.dart';
 
 import '../../../core/billing/share_link_token.dart';
 import '../../../core/config/app_constants.dart';
-import '../../../core/error/result.dart';
 import '../../../core/format/app_format.dart';
 import '../../../core/format/currency_formatter.dart';
 import '../../../core/router/routes.dart';
 import '../../../core/utils/app_logger.dart';
-import '../../../data/services/settlement_reminder_service.dart';
 import '../../../domain/entities/auth_snapshot.dart';
 import '../../../domain/entities/participant.dart';
 import '../../../l10n/generated/app_l10n.dart';
@@ -25,6 +23,7 @@ import '../../auth/providers/auth_providers.dart';
 import '../../credits/providers/ocr_credit_status_provider.dart';
 import '../../history/providers/history_list_notifier.dart';
 import '../../settings/providers/transfer_bank_info_provider.dart';
+import '../../shared/widgets/failure_view.dart';
 import '../../shared/widgets/loading_view.dart';
 import '../../shared/widgets/plus_info_icon.dart';
 import '../export/bill_csv_exporter.dart';
@@ -32,10 +31,11 @@ import '../export/bill_pdf_exporter.dart';
 import '../export/bill_xlsx_exporter.dart';
 import '../export/export_filenames.dart';
 import '../providers/bill_detail_notifier.dart';
-import '../providers/bill_duplicator_provider.dart';
 import '../providers/bill_share_link_notifier.dart';
 import '../providers/bill_templates_notifier.dart';
 import '../providers/split_notifier.dart' show ParticipantTotal, SplitState;
+import '../utils/bill_duplicate_action.dart';
+import '../utils/bill_reminder_sync.dart';
 import '../utils/settlement_share_launcher.dart';
 import '../utils/settlement_message_builder.dart';
 import '../widgets/participant_avatar.dart';
@@ -91,7 +91,7 @@ class BillDetailScreen extends ConsumerWidget {
           child: async.when(
             loading: () =>
                 LoadingView(message: AppL10n.of(context).billDetailLoading),
-            error: (e, _) => _ErrorView(
+            error: (e, _) => FailureView.message(
               message: e.toString(),
               onRetry: () => ref.invalidate(billDetailFamily(billId)),
             ),
@@ -141,31 +141,25 @@ class _BodyState extends ConsumerState<_Body> {
     final bill = ref.read(billDetailFamily(billId)).value?.bill;
     if (bill != null) {
       final l10n = AppL10n.of(context);
-      final title = bill.title;
-      final totalLabel = currency.format(bill.totalAmount);
-      final settled = bill.isSettled;
-      unawaited(() async {
-        try {
-          final svc = await ref.read(
-            settlementReminderServiceProvider.future,
-          );
-          if (settled) {
-            await svc.cancelForBill(billId);
-          } else {
-            await svc.scheduleForBill(
-              billId: billId,
-              notificationTitle: l10n.reminderNotificationTitle,
-              notificationBody: l10n.reminderNotificationBody(
-                title,
-                totalLabel,
-              ),
-              createdAt: bill.createdAt,
-            );
-          }
-        } catch (e) {
-          AppLogger.error('BillDetailScreen.reminderSync failed', e);
-        }
-      }());
+      if (bill.isSettled) {
+        cancelBillReminder(
+          ref,
+          billId: billId,
+          logTag: 'BillDetailScreen.reminderSync failed',
+        );
+      } else {
+        scheduleBillReminder(
+          ref,
+          billId: billId,
+          notificationTitle: l10n.reminderNotificationTitle,
+          notificationBody: l10n.reminderNotificationBody(
+            bill.title,
+            currency.format(bill.totalAmount),
+          ),
+          createdAt: bill.createdAt,
+          logTag: 'BillDetailScreen.reminderSync failed',
+        );
+      }
     }
     if (err != null && context.mounted) {
       final l10n = AppL10n.of(context);
@@ -861,18 +855,19 @@ class _ShareLinkSectionState extends ConsumerState<_ShareLinkSection> {
   void initState() {
     super.initState();
     Future.microtask(
-      () => ref.read(billShareLinkFamily(widget.billId).notifier).load(widget.billId),
+      () => ref
+          .read(billShareLinkFamily(widget.billId).notifier)
+          .load(widget.billId),
     );
   }
 
   /// Two-line share text: tappable link first, then a localized fallback
   /// line for recipients without the app (custom-scheme links are dead
   /// text there). See plan 2026-09-08-share-link-deferred.
-  String _shareText(AppL10n l10n, String link) =>
-      ShareLinkToken.shareText(
-        link: link,
-        fallbackLine: l10n.shareLinkWebFallback(AppConstants.websiteUrl),
-      );
+  String _shareText(AppL10n l10n, String link) => ShareLinkToken.shareText(
+    link: link,
+    fallbackLine: l10n.shareLinkWebFallback(AppConstants.websiteUrl),
+  );
 
   Future<void> _create(BuildContext context, WidgetRef ref) async {
     if (_creating) return;
@@ -1116,7 +1111,9 @@ class _ShareLinkSectionState extends ConsumerState<_ShareLinkSection> {
         IconButton(
           tooltip: l10n.shareLinkRevoke,
           visualDensity: VisualDensity.compact,
-          onPressed: _creating ? null : () => _revoke(context, ref, value.tokenId),
+          onPressed: _creating
+              ? null
+              : () => _revoke(context, ref, value.tokenId),
           icon: const Icon(Icons.link_off_outlined),
         ),
       ],
@@ -1173,7 +1170,9 @@ class _ShareLinkSectionState extends ConsumerState<_ShareLinkSection> {
       ..hideCurrentSnackBar()
       ..showSnackBar(
         SnackBar(
-          content: Text(ok ? l10n.shareLinkRevoked : l10n.shareLinkCreateFailed),
+          content: Text(
+            ok ? l10n.shareLinkRevoked : l10n.shareLinkCreateFailed,
+          ),
         ),
       );
   }
@@ -1253,9 +1252,7 @@ class _ShareLinkSectionState extends ConsumerState<_ShareLinkSection> {
                 SizedBox(height: 8.h),
                 OutlinedButton.icon(
                   onPressed: () => ref
-                      .read(
-                        billShareLinkFamily(widget.billId).notifier,
-                      )
+                      .read(billShareLinkFamily(widget.billId).notifier)
                       .load(widget.billId),
                   icon: const Icon(Icons.refresh_outlined),
                   label: Text(l10n.retry),
@@ -1270,8 +1267,13 @@ class _ShareLinkSectionState extends ConsumerState<_ShareLinkSection> {
                 label: Text(l10n.shareLinkCreate),
               ),
             ),
-            AsyncData(:final value) =>
-              _activeLinkBody(context, ref, l10n, scheme, value),
+            AsyncData(:final value) => _activeLinkBody(
+              context,
+              ref,
+              l10n,
+              scheme,
+              value,
+            ),
           },
         ],
       ),
@@ -1377,8 +1379,7 @@ class _DetailMenuState extends ConsumerState<_DetailMenu> {
               child: Text(l10n.cancelAction),
             ),
             FilledButton(
-              onPressed: () =>
-                  Navigator.of(ctx).pop(controller.text.trim()),
+              onPressed: () => Navigator.of(ctx).pop(controller.text.trim()),
               child: Text(l10n.billRename),
             ),
           ],
@@ -1416,36 +1417,9 @@ class _DetailMenuState extends ConsumerState<_DetailMenu> {
   }
 
   Future<void> _duplicate() async {
-    final l10n = AppL10n.of(context);
     setState(() => _busy = true);
     try {
-      final res = await ref
-          .read(billDuplicatorProvider)
-          .duplicate(widget.billId);
-      if (!context.mounted) return;
-      switch (res) {
-        case ResultFailure():
-          ScaffoldMessenger.of(context)
-            ..hideCurrentSnackBar()
-            ..showSnackBar(
-              SnackBar(content: Text(l10n.billDuplicateFailed)),
-            );
-        case Success(:final data):
-          ref.invalidate(historyListProvider);
-          ScaffoldMessenger.of(context)
-            ..hideCurrentSnackBar()
-            ..showSnackBar(
-              SnackBar(content: Text(l10n.billDuplicateSuccess)),
-            );
-          // Fire-and-forget: navigation owns its own lifecycle; awaiting
-          // it here would only delay the busy-flag reset in `finally`.
-          unawaited(
-            context.pushNamed(
-              Routes.billDetailName,
-              pathParameters: {'billId': data},
-            ),
-          );
-      }
+      await duplicateBillWithFeedback(context, ref, widget.billId);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -1465,9 +1439,7 @@ class _DetailMenuState extends ConsumerState<_DetailMenu> {
             maxLength: 60,
             maxLines: 1,
             textInputAction: TextInputAction.done,
-            decoration: InputDecoration(
-              hintText: l10n.billTemplateNameHint,
-            ),
+            decoration: InputDecoration(hintText: l10n.billTemplateNameHint),
             onSubmitted: (v) => Navigator.of(ctx).pop(v.trim()),
           ),
           actions: [
@@ -1476,8 +1448,7 @@ class _DetailMenuState extends ConsumerState<_DetailMenu> {
               child: Text(l10n.cancelAction),
             ),
             FilledButton(
-              onPressed: () =>
-                  Navigator.of(ctx).pop(controller.text.trim()),
+              onPressed: () => Navigator.of(ctx).pop(controller.text.trim()),
               child: Text(l10n.billSaveAsTemplate),
             ),
           ],
@@ -1487,9 +1458,7 @@ class _DetailMenuState extends ConsumerState<_DetailMenu> {
       if (name.isEmpty) {
         ScaffoldMessenger.of(context)
           ..hideCurrentSnackBar()
-          ..showSnackBar(
-            SnackBar(content: Text(l10n.billTemplateNameEmpty)),
-          );
+          ..showSnackBar(SnackBar(content: Text(l10n.billTemplateNameEmpty)));
         return;
       }
       setState(() => _busy = true);
@@ -1517,39 +1486,5 @@ class _DetailMenuState extends ConsumerState<_DetailMenu> {
     } finally {
       controller.dispose();
     }
-  }
-}
-
-class _ErrorView extends StatelessWidget {
-  const _ErrorView({required this.message, required this.onRetry});
-
-  final String message;
-  final VoidCallback onRetry;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Center(
-      child: Padding(
-        padding: EdgeInsets.all(24.w),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(Icons.error_outline, color: scheme.error, size: 48.r),
-            SizedBox(height: 12.h),
-            Text(
-              message,
-              textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 14.sp),
-            ),
-            SizedBox(height: 16.h),
-            FilledButton.tonal(
-              onPressed: onRetry,
-              child: Text(AppL10n.of(context).retry),
-            ),
-          ],
-        ),
-      ),
-    );
   }
 }

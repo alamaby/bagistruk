@@ -5,8 +5,15 @@ import '../../../core/error/failure.dart';
 import '../../../l10n/generated/app_l10n.dart';
 
 class FailureView extends StatelessWidget {
-  const FailureView({super.key, required this.failure, this.onRetry});
-  final Failure failure;
+  const FailureView({super.key, required this.failure, this.onRetry})
+    : _message = null;
+
+  const FailureView.message({super.key, required String message, this.onRetry})
+    : failure = null,
+      _message = message;
+
+  final Failure? failure;
+  final String? _message;
   final VoidCallback? onRetry;
 
   @override
@@ -22,7 +29,7 @@ class FailureView extends StatelessWidget {
             Icon(Icons.error_outline, color: scheme.error, size: 48.r),
             SizedBox(height: 12.h),
             Text(
-              _label(failure, l10n),
+              _message ?? _label(failure!, l10n),
               style: TextStyle(fontSize: 14.sp),
               textAlign: TextAlign.center,
             ),
@@ -41,11 +48,14 @@ class FailureView extends StatelessWidget {
 
   static String _label(Failure f, AppL10n l10n) => switch (f) {
     NetworkFailure(:final message) => l10n.failurePrefixNetwork(message),
-    ServerFailure(:final message, :final code) => code != null
-        ? l10n.failurePrefixServer(code.toString(), message)
-        : l10n.failurePrefixServerNoCode(message),
+    ServerFailure(:final message, :final code) =>
+      code != null
+          ? l10n.failurePrefixServer(code.toString(), message)
+          : l10n.failurePrefixServerNoCode(message),
     ParsingFailure(:final message) => l10n.failurePrefixParsing(message),
     AuthFailure(:final message) => l10n.failurePrefixAuth(message),
-    UnknownFailure(:final error) => l10n.failurePrefixUnexpected(error.toString()),
+    UnknownFailure(:final error) => l10n.failurePrefixUnexpected(
+      error.toString(),
+    ),
   };
 }

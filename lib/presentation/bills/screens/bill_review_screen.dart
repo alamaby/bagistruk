@@ -12,8 +12,6 @@ import '../../../core/format/app_format.dart';
 import '../../../core/format/currency_formatter.dart';
 import '../../../core/format/money_input.dart';
 import '../../../core/router/routes.dart';
-import '../../../core/utils/app_logger.dart';
-import '../../../data/services/settlement_reminder_service.dart';
 import '../../../domain/entities/ocr_result.dart';
 import '../../../l10n/generated/app_l10n.dart';
 import '../../credits/providers/ocr_credit_status_provider.dart';
@@ -24,6 +22,7 @@ import '../../settings/widgets/currency_picker_sheet.dart';
 import '../../shared/widgets/app_scaffold.dart';
 import '../../shared/widgets/plus_info_icon.dart';
 import '../providers/bill_review_notifier.dart';
+import '../utils/bill_reminder_sync.dart';
 
 /// Mandatory verification gate between OCR success and DB persistence.
 ///
@@ -191,26 +190,17 @@ class _BillReviewScreenState extends ConsumerState<BillReviewScreen> {
     final state = ref.read(billReviewFamily(widget.ocr));
     final l10n = AppL10n.of(context);
     final currency = CurrencyFormatter.of(state.currency);
-    final title = state.title;
-    final totalLabel = currency.format(state.grandTotal);
-    unawaited(() async {
-      try {
-        final svc = await ref.read(
-          settlementReminderServiceProvider.future,
-        );
-        await svc.scheduleForBill(
-          billId: billId,
-          notificationTitle: l10n.reminderNotificationTitle,
-          notificationBody: l10n.reminderNotificationBody(title, totalLabel),
-          createdAt: createdAt,
-        );
-      } catch (e) {
-        AppLogger.error(
-          'BillReviewScreen.scheduleReminder failed',
-          e,
-        );
-      }
-    }());
+    scheduleBillReminder(
+      ref,
+      billId: billId,
+      notificationTitle: l10n.reminderNotificationTitle,
+      notificationBody: l10n.reminderNotificationBody(
+        state.title,
+        currency.format(state.grandTotal),
+      ),
+      createdAt: createdAt,
+      logTag: 'BillReviewScreen.scheduleReminder failed',
+    );
   }
 
   String _saveErrorMessage(SaveError error) {
@@ -274,9 +264,7 @@ class _BillReviewScreenState extends ConsumerState<BillReviewScreen> {
     return AppScaffold(
       // Manual bills are created from scratch, not verified from a scan —
       // give the form its own title so it can't be confused with OCR review.
-      title: widget.ocr.isManual
-          ? l10n.billManualTitle
-          : l10n.billReviewTitle,
+      title: widget.ocr.isManual ? l10n.billManualTitle : l10n.billReviewTitle,
       body: AbsorbPointer(
         absorbing: state.saving,
         child: Column(
@@ -318,9 +306,7 @@ class _BillReviewScreenState extends ConsumerState<BillReviewScreen> {
                         textAlign: TextAlign.center,
                         style: TextStyle(
                           fontSize: 13.sp,
-                          color: Theme.of(
-                            context,
-                          ).colorScheme.onSurfaceVariant,
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
                         ),
                       )
                     : Row(
@@ -366,9 +352,7 @@ class _BillReviewScreenState extends ConsumerState<BillReviewScreen> {
                               .toSet();
                           _notifier.addItem();
                           for (final it
-                              in ref
-                                  .read(billReviewFamily(widget.ocr))
-                                  .items) {
+                              in ref.read(billReviewFamily(widget.ocr)).items) {
                             if (!before.contains(it.localId)) {
                               _pendingNameFocusId = it.localId;
                               break;
@@ -431,14 +415,11 @@ class _BillReviewScreenState extends ConsumerState<BillReviewScreen> {
                         'price:${item.localId}',
                         v,
                         state.currency,
-                        (value) => _notifier.updateItem(
-                          item.localId,
-                          price: value,
-                        ),
+                        (value) =>
+                            _notifier.updateItem(item.localId, price: value),
                       ),
-                      priceError: _invalidAmounts.contains(
-                        'price:${item.localId}',
-                      )
+                      priceError:
+                          _invalidAmounts.contains('price:${item.localId}')
                           ? l10n.billReviewInvalidAmount
                           : null,
                       onQtyChanged: (v) => _notifier.updateItem(
@@ -464,12 +445,8 @@ class _BillReviewScreenState extends ConsumerState<BillReviewScreen> {
                 serviceError: _invalidAmounts.contains('service')
                     ? l10n.billReviewInvalidAmount
                     : null,
-                onTaxChanged: (v) => _updateMoney(
-                  'tax',
-                  v,
-                  state.currency,
-                  _notifier.setTax,
-                ),
+                onTaxChanged: (v) =>
+                    _updateMoney('tax', v, state.currency, _notifier.setTax),
                 onServiceChanged: (v) => _updateMoney(
                   'service',
                   v,
@@ -730,11 +707,7 @@ class _CategorySectionState extends State<_CategorySection> {
           initiallyExpanded: false,
           title: Row(
             children: [
-              Icon(
-                Icons.label_outline,
-                size: 14.r,
-                color: scheme.outline,
-              ),
+              Icon(Icons.label_outline, size: 14.r, color: scheme.outline),
               SizedBox(width: 6.w),
               Expanded(
                 child: Text(
@@ -995,7 +968,10 @@ class _StickyBottom extends StatelessWidget {
                   title: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Text(l10n.billReviewSubtotalLabel, style: TextStyle(fontSize: 14.sp)),
+                      Text(
+                        l10n.billReviewSubtotalLabel,
+                        style: TextStyle(fontSize: 14.sp),
+                      ),
                       Text(
                         currency.format(state.subtotal),
                         style: TextStyle(fontSize: 14.sp),

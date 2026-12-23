@@ -23,6 +23,7 @@ import '../../auth/providers/auth_providers.dart';
 import '../../billing/providers/google_play_purchase_coordinator.dart';
 import '../../credits/providers/ocr_credit_status_provider.dart';
 import '../providers/ad_privacy_options_provider.dart';
+import '../../shared/widgets/failure_view.dart';
 import '../../shared/widgets/plus_info_icon.dart';
 import '../providers/profile_notifier.dart';
 import '../providers/settings_actions.dart';
@@ -67,7 +68,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       if (_sessionError != null) {
         return Scaffold(
           appBar: AppBar(title: Text(l10n.settingsTitle)),
-          body: _ErrorView(
+          body: FailureView.message(
             message: l10n.errorGeneric,
             onRetry: () => setState(() {
               _sessionError = null;
@@ -101,7 +102,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       body: profileAsync.when(
         skipLoadingOnRefresh: false,
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (e, _) => _ErrorView(
+        error: (e, _) => FailureView.message(
           message: l10n.errorGeneric,
           onRetry: () => ref.invalidate(profileProvider),
         ),
@@ -188,9 +189,7 @@ class _SettingsBodyState extends ConsumerState<_SettingsBody> {
                             AppFormat.intlLocaleOf(
                               Localizations.localeOf(context),
                             ),
-                          ).format(
-                            creditStatus.currentPeriodEnd!.toLocal(),
-                          ),
+                          ).format(creditStatus.currentPeriodEnd!.toLocal()),
                         ),
                         style: theme.textTheme.bodySmall?.copyWith(
                           color: theme.colorScheme.onSurfaceVariant,
@@ -1150,32 +1149,6 @@ class _AdPrivacyTile extends ConsumerWidget {
         ),
       ),
       onTap: () => AdService.showConsentFormIfAvailable(),
-    );
-  }
-}
-
-class _ErrorView extends StatelessWidget {
-  const _ErrorView({required this.message, required this.onRetry});
-
-  final String message;
-  final VoidCallback onRetry;
-
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const Icon(Icons.error_outline, size: 48),
-          SizedBox(height: 12.h),
-          Text(message),
-          SizedBox(height: 12.h),
-          OutlinedButton(
-            onPressed: onRetry,
-            child: Text(AppL10n.of(context).retry),
-          ),
-        ],
-      ),
     );
   }
 }
