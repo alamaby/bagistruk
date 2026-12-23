@@ -163,22 +163,13 @@ class _SplitBody extends ConsumerWidget {
   }
 
   Future<void> _addParticipant(BuildContext context, WidgetRef ref) async {
-    final nameCtrl = TextEditingController();
-    final phoneCtrl = TextEditingController();
     final result =
         await showModalBottomSheet<({String name, String? phone})>(
           context: context,
           isScrollControlled: true,
           showDragHandle: true,
-          builder: (ctx) => _AddPersonSheet(
-            billId: billId,
-            nameCtrl: nameCtrl,
-            phoneCtrl: phoneCtrl,
-          ),
-        ).whenComplete(() {
-          nameCtrl.dispose();
-          phoneCtrl.dispose();
-        });
+          builder: (ctx) => _AddPersonSheet(billId: billId),
+        );
     if (result == null) return;
     if (result.name.trim().isEmpty) return;
     final err = await _notifier(
@@ -454,22 +445,27 @@ class _ItemRow extends StatelessWidget {
 }
 
 class _AddPersonSheet extends ConsumerStatefulWidget {
-  const _AddPersonSheet({
-    required this.billId,
-    required this.nameCtrl,
-    required this.phoneCtrl,
-  });
+  const _AddPersonSheet({required this.billId});
 
   final String billId;
-  final TextEditingController nameCtrl;
-  final TextEditingController phoneCtrl;
 
   @override
   ConsumerState<_AddPersonSheet> createState() => _AddPersonSheetState();
 }
 
 class _AddPersonSheetState extends ConsumerState<_AddPersonSheet> {
+  // Owned by the sheet State so Flutter disposes them only after the modal
+  // exit animation finishes; disposing in `whenComplete` crashed `TextField`.
+  final _nameCtrl = TextEditingController();
+  final _phoneCtrl = TextEditingController();
   bool _importing = false;
+
+  @override
+  void dispose() {
+    _nameCtrl.dispose();
+    _phoneCtrl.dispose();
+    super.dispose();
+  }
 
   /// Participants already on the bill, read live so the suggestion filter
   /// never goes stale while the sheet is open.
@@ -510,8 +506,8 @@ class _AddPersonSheetState extends ConsumerState<_AddPersonSheet> {
       // Fields already filled: ask before overwriting instead of silently
       // ignoring the picked contact.
       final needsConfirm =
-          (name != null && widget.nameCtrl.text.trim().isNotEmpty) ||
-          (phone != null && widget.phoneCtrl.text.trim().isNotEmpty);
+          (name != null && _nameCtrl.text.trim().isNotEmpty) ||
+          (phone != null && _phoneCtrl.text.trim().isNotEmpty);
       if (needsConfirm) {
         final confirmed = await showDialog<bool>(
           context: context,
@@ -533,8 +529,8 @@ class _AddPersonSheetState extends ConsumerState<_AddPersonSheet> {
         if (confirmed != true || !mounted) return;
       }
       setState(() {
-        if (name != null) widget.nameCtrl.text = name;
-        if (phone != null) widget.phoneCtrl.text = phone;
+        if (name != null) _nameCtrl.text = name;
+        if (phone != null) _phoneCtrl.text = phone;
       });
     } catch (_) {
       if (mounted) {
@@ -569,7 +565,7 @@ class _AddPersonSheetState extends ConsumerState<_AddPersonSheet> {
               ),
               SizedBox(height: 16.h),
               TextField(
-                controller: widget.nameCtrl,
+                controller: _nameCtrl,
                 decoration: InputDecoration(
                   labelText: l10n.billSplitNameHint,
                   border: const OutlineInputBorder(),
@@ -580,7 +576,7 @@ class _AddPersonSheetState extends ConsumerState<_AddPersonSheet> {
                 children: [
                   Expanded(
                     child: TextField(
-                      controller: widget.phoneCtrl,
+                      controller: _phoneCtrl,
                       decoration: InputDecoration(
                         labelText: l10n.participantPhoneLabel,
                         border: const OutlineInputBorder(),
@@ -610,8 +606,8 @@ class _AddPersonSheetState extends ConsumerState<_AddPersonSheet> {
                 excludeNames: _excludeNames,
                 onSelected: (participant) async {
                   // Don't silently discard what the user already typed.
-                  if (widget.nameCtrl.text.trim().isNotEmpty ||
-                      widget.phoneCtrl.text.trim().isNotEmpty) {
+                  if (_nameCtrl.text.trim().isNotEmpty ||
+                      _phoneCtrl.text.trim().isNotEmpty) {
                     final confirmed = await showDialog<bool>(
                       context: context,
                       builder: (ctx) => AlertDialog(
@@ -660,10 +656,10 @@ class _AddPersonSheetState extends ConsumerState<_AddPersonSheet> {
                   FilledButton(
                     onPressed: () {
                       Navigator.of(context).pop((
-                        name: widget.nameCtrl.text,
-                        phone: widget.phoneCtrl.text.trim().isEmpty
+                        name: _nameCtrl.text,
+                        phone: _phoneCtrl.text.trim().isEmpty
                             ? null
-                            : widget.phoneCtrl.text.trim(),
+                            : _phoneCtrl.text.trim(),
                       ));
                     },
                     child: Text(l10n.billSplitAdd),
@@ -762,6 +758,7 @@ class _ParticipantBar extends StatelessWidget {
                 padding: EdgeInsets.only(left: 16.w, top: 6.h),
                 child: Semantics(
                   label: l10n.billSplitParticipantBarHint,
+                  excludeSemantics: true,
                   child: Row(
                     children: [
                       Icon(

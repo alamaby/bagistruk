@@ -505,61 +505,12 @@ class _SettingsBodyState extends ConsumerState<_SettingsBody> {
   }
 
   Future<bool?> _showDeleteAccountPhraseDialog(BuildContext context) {
-    final l10n = AppL10n.of(context);
-    final phrase = l10n.deleteAccountConfirmPhrase;
-    final controller = TextEditingController();
-
+    final phrase = AppL10n.of(context).deleteAccountConfirmPhrase;
     return showDialog<bool>(
       context: context,
       barrierDismissible: false,
-      builder: (ctx) {
-        return StatefulBuilder(
-          builder: (ctx, setState) {
-            final canDelete = controller.text.trim() == phrase;
-            return AlertDialog(
-              title: Text(l10n.deleteAccountTypeTitle),
-              content: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(l10n.deleteAccountTypeBody(phrase)),
-                  SizedBox(height: 12.h),
-                  TextField(
-                    controller: controller,
-                    autofocus: true,
-                    textInputAction: TextInputAction.done,
-                    decoration: InputDecoration(
-                      border: const OutlineInputBorder(),
-                      hintText: phrase,
-                    ),
-                    onChanged: (_) => setState(() {}),
-                    onSubmitted: (_) {
-                      if (canDelete) Navigator.of(ctx).pop(true);
-                    },
-                  ),
-                ],
-              ),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.of(ctx).pop(false),
-                  child: Text(l10n.cancelAction),
-                ),
-                FilledButton(
-                  style: FilledButton.styleFrom(
-                    backgroundColor: Theme.of(ctx).colorScheme.errorContainer,
-                    foregroundColor: Theme.of(ctx).colorScheme.onErrorContainer,
-                  ),
-                  onPressed: canDelete
-                      ? () => Navigator.of(ctx).pop(true)
-                      : null,
-                  child: Text(l10n.deleteAccount),
-                ),
-              ],
-            );
-          },
-        );
-      },
-    ).whenComplete(controller.dispose);
+      builder: (_) => _DeleteAccountPhraseDialog(phrase: phrase),
+    );
   }
 
   void _showBlockingProgress(BuildContext context, String message) {
@@ -668,6 +619,72 @@ class _SectionHeader extends StatelessWidget {
           letterSpacing: 0.8,
         ),
       ),
+    );
+  }
+}
+
+class _DeleteAccountPhraseDialog extends StatefulWidget {
+  const _DeleteAccountPhraseDialog({required this.phrase});
+
+  final String phrase;
+
+  @override
+  State<_DeleteAccountPhraseDialog> createState() =>
+      _DeleteAccountPhraseDialogState();
+}
+
+class _DeleteAccountPhraseDialogState
+    extends State<_DeleteAccountPhraseDialog> {
+  // Owned by the dialog State so Flutter disposes it after the exit animation.
+  final _controller = TextEditingController();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppL10n.of(context);
+    final canDelete = _controller.text.trim() == widget.phrase;
+    return AlertDialog(
+      title: Text(l10n.deleteAccountTypeTitle),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(l10n.deleteAccountTypeBody(widget.phrase)),
+          SizedBox(height: 12.h),
+          TextField(
+            controller: _controller,
+            autofocus: true,
+            textInputAction: TextInputAction.done,
+            decoration: InputDecoration(
+              border: const OutlineInputBorder(),
+              hintText: widget.phrase,
+            ),
+            onChanged: (_) => setState(() {}),
+            onSubmitted: (_) {
+              if (canDelete) Navigator.of(context).pop(true);
+            },
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(false),
+          child: Text(l10n.cancelAction),
+        ),
+        FilledButton(
+          style: FilledButton.styleFrom(
+            backgroundColor: Theme.of(context).colorScheme.errorContainer,
+            foregroundColor: Theme.of(context).colorScheme.onErrorContainer,
+          ),
+          onPressed: canDelete ? () => Navigator.of(context).pop(true) : null,
+          child: Text(l10n.deleteAccount),
+        ),
+      ],
     );
   }
 }

@@ -3,8 +3,11 @@ import 'package:bagistruk/domain/entities/assignment.dart';
 import 'package:bagistruk/domain/entities/bill.dart';
 import 'package:bagistruk/domain/entities/item.dart';
 import 'package:bagistruk/domain/entities/participant.dart';
+import 'package:bagistruk/domain/entities/saved_participant.dart';
+import 'package:bagistruk/presentation/bills/providers/saved_participants_notifier.dart';
 import 'package:bagistruk/presentation/bills/providers/split_notifier.dart';
 import 'package:bagistruk/presentation/bills/screens/bill_split_screen.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -46,9 +49,16 @@ class _FakeSplitNotifier extends SplitNotifier {
   final List<String> toggledItemIds = [];
   int assignAllCalls = 0;
   final List<String?> selectedIds = [];
+  final List<String> addedNames = [];
 
   @override
   Future<SplitState> build(String billId) async => _initial;
+
+  @override
+  Future<SplitActionError?> addParticipant(String name, {String? phone}) async {
+    addedNames.add(name);
+    return null;
+  }
 
   @override
   Future<SplitActionError?> toggleAssignment(String itemId) async {
@@ -68,6 +78,14 @@ class _FakeSplitNotifier extends SplitNotifier {
   }
 }
 
+class _FakeSavedParticipantsNotifier extends SavedParticipantsNotifier {
+  @override
+  Future<List<SavedParticipant>> build() async => const [];
+
+  @override
+  Future<void> bump({required String name, String? phone}) async {}
+}
+
 Future<_FakeSplitNotifier> _pumpSplit(
   WidgetTester tester,
   SplitState state,
@@ -81,7 +99,12 @@ Future<_FakeSplitNotifier> _pumpSplit(
   addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
   await tester.pumpWidget(
     ProviderScope(
-      overrides: [splitFamily.overrideWith(() => fake)],
+      overrides: [
+        splitFamily.overrideWith(() => fake),
+        savedParticipantsProvider.overrideWith(
+          _FakeSavedParticipantsNotifier.new,
+        ),
+      ],
       child: buildTestApp(
         useScaffold: false,
         child: const BillSplitScreen(billId: _billId),
@@ -222,5 +245,30 @@ void main() {
     expect(find.text('This bill has no items yet.'), findsOneWidget);
     expect(find.text('Split equally'), findsNothing);
     expect(find.text('View Summary'), findsNothing);
+  });
+
+  testWidgets('adding a participant disposes controllers cleanly after exit animation', (
+    tester,
+  ) async {
+    final state = SplitState(
+      bill: _sampleBill,
+      items: const [_item1],
+      participants: const [_alice],
+      assignments: const [],
+    );
+
+    final fake = await _pumpSplit(tester, state);
+
+    await tester.tap(find.byIcon(Icons.person_add_alt_1));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
+
+    await tester.enterText(find.byType(TextField).first, 'Budi');
+    await tester.tap(find.widgetWithText(FilledButton, 'Add'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+
+    expect(tester.takeException(), isNull);
+    expect(fake.addedNames, ['Budi']);
   });
 }
