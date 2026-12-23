@@ -377,7 +377,7 @@ VALUES ('groq', 'gsk_...', 'https://api.groq.com/openai/v1', 'llama-3.3-70b-vers
 
 ## 8. Auth & Multi-Device
 
-- **Lazy anonymous sign-in.** [lib/main.dart](lib/main.dart) no longer calls `signInAnonymously()` at startup — that previously raced with `Supabase.initialize()`'s session restoration and overwrote a freshly-restored email session. Instead, [`IAuthRepository.ensureSignedIn()`](lib/data/datasources/auth_remote_datasource.dart) is called from action sites that require `auth.uid()` (currently the OCR `_process()` in [receipt_capture_screen.dart](lib/presentation/ocr/screens/receipt_capture_screen.dart)). It's idempotent: returns the existing user id when a session already exists, anonymous-signs-in only when there is none.
+- **Eager anonymous sign-in (with `currentSession == null` guard).** [lib/main.dart](lib/main.dart) calls `signInAnonymously()` during startup only when `auth.currentSession == null`, so the legal-acceptance gate fires on cold start while any persisted email session is preserved. Action sites that require `auth.uid()` (such as OCR `_process()` in [receipt_capture_screen.dart](lib/presentation/ocr/screens/receipt_capture_screen.dart)) can still call [`IAuthRepository.ensureSignedIn()`](lib/data/datasources/auth_remote_datasource.dart) as an idempotent fallback.
 - **Session persistence is automatic** — `supabase_flutter` uses Hive/SharedPreferences locally, so previously-signed-in users (anonymous or email) stay signed-in across cold starts.
 - **Anonymous sign-in must be enabled** in the Supabase Dashboard → Authentication → Providers, otherwise `ensureSignedIn()` fails when there is no session.
 - `AuthRemoteDataSource` supports **promote to email** — an anonymous user can register without losing their bills (Supabase preserves `auth.uid()` when linking the identity). Logging into an existing account from an anonymous session calls the `migrate_anon_data` RPC to re-assign rows to the new uid.
@@ -385,26 +385,15 @@ VALUES ('groq', 'gsk_...', 'https://api.groq.com/openai/v1', 'llama-3.3-70b-vers
 
 ---
 
-## 9. Smoke Test (`smoketest.sh`)
-
-```bash
-./smoketest.sh                      # uses default photo_2026-04-28_08-41-22.jpg
-./smoketest.sh path/to/other.jpg
-```
-
-Reads `SUPABASE_URL` and `SUPABASE_ANON_KEY` from `.env`. Exit 0 only on HTTP 200.
-
----
-
 ## 10. Known Limitations & Next Steps
 
 - **No CAPTCHA** — anonymous sign-in has no bot protection. The `bills` rate limit is a defensive layer, not a substitute.
-- **`participants` has no `user_id` column** — bill splitting is currently owner-centric. There is no share link to send a participant their portion.
+- **`participants` has no `user_id` column** — bill splitting is currently owner-centric, though read-only public share links have shipped via `shared_bill_screen.dart` / `bill_share_tokens`.
 - **No bill edit screen for items/totals** — the bill detail screen (settlement) lets the owner toggle payment status and auto-flip `is_settled`, but there's no UI to reopen and re-edit the items, tax, service, or merchant of a saved bill.
 - **Lottie asset** at `assets/lottie/scanning.json` is still a placeholder — replace with the final animation before release.
 - **Edge Function has no self-rate-limit** — relies on the Supabase project quota. Consider a `cooldown_until` column in `llm_configs` for a circuit-breaker pattern.
 - **Weekly `llm_logs` audit** is not automated — a candidate for a scheduled agent.
-- **Partial i18n** — bill review/split/detail and OCR error messages still have hardcoded Indonesian strings. See §12 TODO table.
+- **i18n complete (P2)** — bill review/split/detail, OCR error messages, and startup error messages have been migrated to ARB; see §12 and [TODO.md](TODO.md) P2.
 
 ---
 
@@ -446,6 +435,48 @@ A **Privacy Policy** tile (`Icons.privacy_tip_outlined`) has been added to the A
 **Post-login routing:** Settings tab passes `from: Routes.settings` through `showPaywallSheet` → login URL `?from=` query param → `LoginScreen.from` field → `context.go(widget.from)` on success, landing the user back on the Settings tab instead of History.
 
 ---
+
+---
+
+## 12. Localization (i18n)
+
+**Generator:** Flutter's built-in `gen-l10n` (`flutter: generate: true` in `pubspec.yaml`; config in `l10n.yaml` at project root).
+
+**Template:** `lib/l10n/app_id.arb` (Bahasa Indonesia — source of truth).  
+**Translation:** `lib/l10n/app_en.arb` (English).  
+**Output:** `lib/l10n/generated/app_l10n.dart` (auto-generated — do not edit directly).
+
+**Usage:** `AppL10n.of(context).<key>` — consistent pattern throughout the app.
+
+**Wiring in `app.dart`:** `MaterialApp.router` receives `locale:` from `localePrefProvider` (via `profileProvider`) and `themeMode:` from `themeModePrefProvider`. `localizationsDelegates` and `supportedLocales` come from `AppL10n`.
+
+**Screens localized (completed per [TODO.md](TODO.md) P2):**
+- Shell / bottom nav (`main_shell_screen.dart`)
+- Scan (`receipt_capture_screen.dart`)
+- Settings (`settings_screen.dart` + all widgets)
+- Auth (`login_screen.dart`, `register_screen.dart`, `verify_email_screen.dart`)
+- History (`history_screen.dart`)
+- Bill split summary (`split_summary_sheet.dart`)
+- Bill review (`bill_review_screen.dart`)
+- Bill split (`bill_split_screen.dart`)
+- Bill detail (`bill_detail_screen.dart`)
+- OCR error messages (`ocr_messages.dart`)
+- Startup error fallback (`lib/main.dart`)
+
+---
+
+## 13. Locale-aware OCR Pricing
+
+Receipts in Indonesian, German, and most European locales use `.` as a thousand separator and `,` as a decimal separator — the inverse of US/UK convention. Vision LLMs (Gemini, OpenRouter routes) trained primarily on English data tend to read `"Rp 10.455"` as `10.455` (ten point four five five) instead of `10455` (ten thousand four hundred fifty-five). When this happens, every line item is silently scaled down by ~1000×, the receipt's printed grand total is also misread the same way, so the simple "computed vs detected" mismatch banner does NOT fire — the user gets a wrong bill with no warning.
+
+The fix is defense-in-depth, currency-aware:
+
+1. **Client passes currency.** [`receipt_capture_screen.dart`](lib/presentation/ocr/screens/receipt_capture_screen.dart) reads `profileProvider.value?.defaultCurrency` (default `'IDR'`) and pipes it through `OcrNotifier.process(..., currency:)` → `OCRService` → `OcrRequestDto.currency`.
+2. **Server prompt is currency-aware.** [`buildSystemPrompt(currency)`](supabase/functions/process-receipt/index.ts) appends explicit locale rules ('.' = thousand separator in ID/EU receipts) and, for zero-decimal currencies, a hard "every numeric output must be an integer" rule.
+3. **Server post-process heuristic.** `normalizePayload(payload, currency)` runs after the LLM responds. For currencies in `ZERO_DECIMAL_CURRENCIES = {IDR, JPY, KRW, VND, CLP, ISK, HUF, TWD}`, every fractional value below 1000 is treated as a thousands-separated value and multiplied by 1000 — `10.455 → 10455`, `15.3 → 15300`. Other currencies pass through untouched (USD `12.50` stays `12.50`).
+4. **Client safety net.** [`BillReviewState.suspectThousandsBug`](lib/presentation/bills/providers/bill_review_notifier.dart) flags the case where the currency is zero-decimal yet any price/tax/service still has a fractional part (i.e. both prompt + heuristic missed it). `bill_review_screen.dart` shows a red `_SuspectThousandsBanner` above the mismatch banner asking the user to verify before saving. Localized via `reviewSuspectThousandsBug`.
+
+`AppConstants.zeroDecimalCurrencies` mirrors the server-side set so prompts, heuristic, and client banner stay in sync. Adding a new zero-decimal currency requires updating both lists.
 
 ---
 
@@ -492,61 +523,11 @@ Keep rules for Flutter embedding are in `android/app/proguard-rules.pro`.
 
 ---
 
-## 12. Localization (i18n)
-
-**Generator:** Flutter's built-in `gen-l10n` (`flutter: generate: true` in `pubspec.yaml`; config in `l10n.yaml` at project root).
-
-**Template:** `lib/l10n/app_id.arb` (Bahasa Indonesia — source of truth).  
-**Translation:** `lib/l10n/app_en.arb` (English).  
-**Output:** `lib/l10n/generated/app_l10n.dart` (auto-generated — do not edit directly).
-
-**Usage:** `AppL10n.of(context).<key>` — consistent pattern throughout the app.
-
-**Wiring in `app.dart`:** `MaterialApp.router` receives `locale:` from `localePrefProvider` (via `profileProvider`) and `themeMode:` from `themeModePrefProvider`. `localizationsDelegates` and `supportedLocales` come from `AppL10n`.
-
-**Screens localized:**
-- Shell / bottom nav (`main_shell_screen.dart`)
-- Scan (`receipt_capture_screen.dart`)
-- Settings (`settings_screen.dart` + all widgets)
-- Auth (`login_screen.dart`, `register_screen.dart`, `verify_email_screen.dart`)
-- History (`history_screen.dart`)
-- Bill split summary (`split_summary_sheet.dart`)
-
-### TODO: remaining hardcoded strings
-
-The following files still contain hardcoded Indonesian strings. Localize in a future pass:
-
-| File | Hardcoded strings |
-|---|---|
-| `lib/presentation/bills/screens/bill_review_screen.dart` | AppBar title, item labels, save button, confidence chip, mismatch banner |
-| `lib/presentation/bills/screens/bill_split_screen.dart` | Participant add/edit UI, item assignment labels |
-| `lib/presentation/bills/screens/bill_detail_screen.dart` | Settlement labels, participant toggle text |
-| `lib/presentation/ocr/utils/ocr_messages.dart` | Error title/body strings for all `OcrFailure` cases |
-| `lib/main.dart` | Supabase initialization error message |
-| `lib/presentation/bills/widgets/split_summary_sheet.dart` (`_buildShareText`) | WhatsApp message body (non-UI, lower priority) |
-
----
-
-## 13. Locale-aware OCR Pricing
-
-Receipts in Indonesian, German, and most European locales use `.` as a thousand separator and `,` as a decimal separator — the inverse of US/UK convention. Vision LLMs (Gemini, OpenRouter routes) trained primarily on English data tend to read `"Rp 10.455"` as `10.455` (ten point four five five) instead of `10455` (ten thousand four hundred fifty-five). When this happens, every line item is silently scaled down by ~1000×, the receipt's printed grand total is also misread the same way, so the simple "computed vs detected" mismatch banner does NOT fire — the user gets a wrong bill with no warning.
-
-The fix is defense-in-depth, currency-aware:
-
-1. **Client passes currency.** [`receipt_capture_screen.dart`](lib/presentation/ocr/screens/receipt_capture_screen.dart) reads `profileProvider.value?.defaultCurrency` (default `'IDR'`) and pipes it through `OcrNotifier.process(..., currency:)` → `OCRService` → `OcrRequestDto.currency`.
-2. **Server prompt is currency-aware.** [`buildSystemPrompt(currency)`](supabase/functions/process-receipt/index.ts) appends explicit locale rules ('.' = thousand separator in ID/EU receipts) and, for zero-decimal currencies, a hard "every numeric output must be an integer" rule.
-3. **Server post-process heuristic.** `normalizePayload(payload, currency)` runs after the LLM responds. For currencies in `ZERO_DECIMAL_CURRENCIES = {IDR, JPY, KRW, VND, CLP, ISK, HUF, TWD}`, every fractional value below 1000 is treated as a thousands-separated value and multiplied by 1000 — `10.455 → 10455`, `15.3 → 15300`. Other currencies pass through untouched (USD `12.50` stays `12.50`).
-4. **Client safety net.** [`BillReviewState.suspectThousandsBug`](lib/presentation/bills/providers/bill_review_notifier.dart) flags the case where the currency is zero-decimal yet any price/tax/service still has a fractional part (i.e. both prompt + heuristic missed it). `bill_review_screen.dart` shows a red `_SuspectThousandsBanner` above the mismatch banner asking the user to verify before saving. Localized via `reviewSuspectThousandsBug`.
-
-`AppConstants.zeroDecimalCurrencies` mirrors the server-side set so prompts, heuristic, and client banner stay in sync. Adding a new zero-decimal currency requires updating both lists.
-
----
-
 ## Appendix: Key Files
 
 | Path | Role |
 |---|---|
-| [lib/main.dart](lib/main.dart) | Entry point: dotenv load, Supabase init (no eager anon — session restored from local storage; lazy anon via `ensureSignedIn`) |
+| [lib/main.dart](lib/main.dart) | Entry point: dotenv load, Supabase init, eager anonymous sign-in with `currentSession == null` guard |
 | [lib/core/config/env.dart](lib/core/config/env.dart) | Typed accessors: `Env.supabaseUrl`, etc. |
 | [lib/core/config/app_constants.dart](lib/core/config/app_constants.dart) | `ocrLowConfidenceThreshold`, `billTotalMismatchTolerance`, `ocrMaxImageEdgePx`, `zeroDecimalCurrencies` (mirrors the server-side set) |
 | [lib/core/theme/app_theme.dart](lib/core/theme/app_theme.dart) | Material 3, seed color `Color(0xFF2E7D5B)` (receipt-paper green) |
@@ -565,7 +546,6 @@ The fix is defense-in-depth, currency-aware:
 | [supabase/migrations/](supabase/migrations/) | Postgres schema, RLS, and rate-limit trigger |
 | [assets/lottie/scanning.json](assets/lottie/scanning.json) | Scanning animation (replace with final Lottie before release) |
 | [.env.example](.env.example) | Client env template (anon key only) |
-| [smoketest.sh](smoketest.sh) | CLI E2E test for the Edge Function |
 | [lib/l10n/app_id.arb](lib/l10n/app_id.arb) | ARB source — Bahasa Indonesia (template for all UI strings) |
 | [lib/l10n/app_en.arb](lib/l10n/app_en.arb) | ARB translation — English |
 | [lib/l10n/generated/app_l10n.dart](lib/l10n/generated/app_l10n.dart) | Auto-generated localization class (do not edit) |

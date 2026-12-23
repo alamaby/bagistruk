@@ -1,4 +1,4 @@
-# Supabase CLI helper — injects SUPABASE_ACCESS_TOKEN from .env.local into process env.
+﻿# Supabase CLI helper — injects SUPABASE_ACCESS_TOKEN from .env.local into process env.
 # Usage:
 #   & "scripts/supabase-with-token.ps1" db push
 #   & "scripts/supabase-with-token.ps1" functions deploy process-receipt
@@ -19,55 +19,28 @@ param(
 
 $ErrorActionPreference = "Stop"
 
-# Normalize: --X → -X so both single-dash and double-dash syntax work.
-$NormalizedArgs = @()
-foreach ($arg in $SupabaseArgs) {
-  if ($arg -match '^--([a-zA-Z][a-zA-Z0-9-]*)$') {
-    $NormalizedArgs += "-$($Matches[1])"
-  } else {
-    $NormalizedArgs += $arg
+# Extract only this script's own --DryRun/-DryRun and --EnvFile/-EnvFile flags.
+# Leave all other flags verbatim so native Supabase CLI options (e.g.
+# --no-verify-jwt, --remote, --dry-run, --yes) are not rewritten.
+$RemainingArgs = @()
+for ($i = 0; $i -lt $SupabaseArgs.Count; $i++) {
+  $arg = $SupabaseArgs[$i]
+  if (-not $PSBoundParameters.ContainsKey('DryRun') -and $arg -match '^--?DryRun$') {
+    $DryRun = $true
+    continue
   }
-}
-if ($NormalizedArgs.Count -ne $SupabaseArgs.Count -or
-    ($NormalizedArgs.Count -gt 0 -and $NormalizedArgs[0] -ne $SupabaseArgs[0])) {
-  $SupabaseArgs = $NormalizedArgs
-}
-
-# Helper: return a copy of $arr without the element at index $idx.
-function Remove-At([string[]]$arr, [int]$idx) {
-  $out = @()
-  for ($j = 0; $j -lt $arr.Count; $j++) {
-    if ($j -ne $idx) { $out += $arr[$j] }
-  }
-  return $out
-}
-
-# Extract any --EnvFile / -EnvFile from SupabaseArgs into $EnvFile when not already bound.
-if (-not $PSBoundParameters.ContainsKey('EnvFile')) {
-  for ($i = 0; $i -lt $SupabaseArgs.Count; $i++) {
-    if ($SupabaseArgs[$i] -match '^(-EnvFile|--EnvFile)(?:=(.+)|$)') {
-      if ($Matches[2]) {
-        $EnvFile = $Matches[2]
-      } elseif ($i + 1 -lt $SupabaseArgs.Count) {
-        $i++
-        $EnvFile = $SupabaseArgs[$i]
-      }
-      $SupabaseArgs = Remove-At $SupabaseArgs $i
-      break
+  if (-not $PSBoundParameters.ContainsKey('EnvFile') -and $arg -match '^--?EnvFile(?:=(.+)|$)$') {
+    if ($Matches[1]) {
+      $EnvFile = $Matches[1]
+    } elseif ($i + 1 -lt $SupabaseArgs.Count) {
+      $i++
+      $EnvFile = $SupabaseArgs[$i]
     }
+    continue
   }
+  $RemainingArgs += $arg
 }
-
-# Extract --DryRun / -DryRun from SupabaseArgs into $DryRun when not already bound.
-if (-not $PSBoundParameters.ContainsKey('DryRun')) {
-  for ($i = 0; $i -lt $SupabaseArgs.Count; $i++) {
-    if ($SupabaseArgs[$i] -eq '-DryRun') {
-      $DryRun = $true
-      $SupabaseArgs = Remove-At $SupabaseArgs $i
-      break
-    }
-  }
-}
+$SupabaseArgs = $RemainingArgs
 
 # Resolve repo root and env file path.
 $RepoRoot = Split-Path -Parent $PSScriptRoot

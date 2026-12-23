@@ -53,7 +53,7 @@ Test on an emulator running API 36 and, ideally, a physical device. Verify:
 - Sign-in with Supabase works.
 - Google Sign-In works with the release/upload key fingerprint.
 - Ads stay hidden when `ADS_ENABLED=false`.
-- If `ADS_ENABLED=true`, consent flow and banner ads load on History and Settings only.
+- If `ADS_ENABLED=true`, consent flow and banner ads load on Scan, History, and Settings.
 - Receipt camera capture succeeds.
 - Gallery multi-image picker succeeds without broad media-read permission.
 - OCR pipeline succeeds for camera and gallery images.

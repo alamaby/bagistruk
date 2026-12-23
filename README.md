@@ -13,7 +13,7 @@
 
 ## Project Status
 
-BagiStruk is in active development and preparing for Google Play internal testing. See [TODO_RELEASE.md](TODO_RELEASE.md) for the current release-readiness checklist.
+BagiStruk is in active development and preparing for Google Play internal testing. See [TODO.md](TODO.md) for the current release-readiness checklist.
 
 ## Screenshots
 
@@ -31,7 +31,7 @@ Placeholder assets are included so the README and Play Store listing can be fill
 - **Review & Edit** — Every extracted item is editable before saving: name, quantity (supports decimals for weight/volume), and price. Tax and service amounts are pre-filled from the receipt and can be adjusted.
 - **Bill Splitting** — Assign items to participants. Tax and service are distributed proportionally based on each participant's subtotal share.
 - **Settlement Loop** — After splitting, a dedicated detail screen tracks per-participant payment status with optimistic toggles. When everyone has paid, the bill is auto-marked settled.
-- **Anonymous-first Auth** — Sessions persist across restarts (supabase_flutter local storage). Anonymous sign-in is created lazily on the first action that requires `auth.uid()` (e.g. tapping Scan), so a previously-restored email session is never overwritten. Users can promote an anonymous account to a full email account without losing their bill history. Anonymous users get a generic locale-aware label ("Saya" / "Me") and cannot edit their display name — this nudges them to register if they want personalization.
+- **Anonymous-first Auth** — Sessions persist across restarts (supabase_flutter local storage). On cold start, [lib/main.dart](lib/main.dart) performs eager anonymous sign-in guarded by `currentSession == null`, so the legal-acceptance gate fires on startup while any previously-restored email session is never overwritten. Users can promote an anonymous account to a full email account without losing their bill history. Anonymous users get a generic locale-aware label ("Saya" / "Me") and cannot edit their display name — this nudges them to register if they want personalization.
 - **Profile & Settings** — Change display name, default currency, app language, and theme (light / dark / system) from the dedicated Settings tab. Persisted per user account in the `profiles` table. Anonymous users see a "Create Permanent Account" CTA; authenticated users can reset their password or log out.
 - **Per-bill currency** — Bills snapshot their ISO currency at save time, so changing the default currency later does not re-label older bills. Plus users can override currency per bill during review, with support for ASEAN currencies plus INR, JPY, CNY, USD, EUR, GBP, RUB, BRL, MXN, AUD, and SAR.
 - **About page** — Dedicated screen with app version (via `package_info_plus`), author info, and link tiles to website / GitHub / LinkedIn / Buy Me a Coffee / Saweria / Patreon. Reachable from the Settings tab.
@@ -212,11 +212,15 @@ some configuration errors as a canceled sign-in.
 
 ### 7. Deploy the Edge Functions
 
-```bash
-supabase functions deploy process-receipt
-supabase functions deploy delete-account
-supabase functions deploy inactive-user-cleanup --no-verify-jwt
+Use the token helper (reads `SUPABASE_ACCESS_TOKEN` from gitignored `.env.local` without printing it):
+
+```powershell
+& "scripts/supabase-with-token.ps1" functions deploy process-receipt
+& "scripts/supabase-with-token.ps1" functions deploy delete-account
+& "scripts/supabase-with-token.ps1" functions deploy inactive-user-cleanup --no-verify-jwt
 ```
+
+Function-level settings (such as JWT verification defaults) are tracked in `supabase/config.toml`.
 
 The `delete-account` function requires an authenticated user JWT and uses secret key (SUPABASE_SECRET_KEYS, service_role) server-side to delete the user's bills before
 deleting the Supabase Auth user.
@@ -229,7 +233,7 @@ ends, deletes eligible user bills first, then soft-deletes expired Auth users.
 If `INACTIVE_CLEANUP_SECRET` is set, invoke it with the `x-cleanup-secret`
 header from Cron.
 
-### 7. Code generation & run
+### 8. Code generation & run
 
 ```bash
 flutter pub get   # also triggers flutter gen-l10n (ARB → Dart)
@@ -241,7 +245,7 @@ flutter run
 
 ## How to Use
 
-1. **Open the app** — your previous session is restored if you have one; otherwise you stay signed-out until your first action.
+1. **Open the app** — your previous session is restored if you have one; otherwise [lib/main.dart](lib/main.dart) eagerly creates an anonymous session (`currentSession == null` guard) so startup gates evaluate immediately.
 2. **Tap the camera button** on the home screen to pick one or more receipt photos from your gallery.
 3. **Tap Scan** — an anonymous session is created on the fly if needed, then images are sent to the OCR pipeline.
 4. **Review the results** — check extracted items, adjust quantities or prices if needed, and set tax/service amounts.
@@ -253,22 +257,12 @@ flutter run
 
 ---
 
-## Smoke Test (CLI)
-
-```bash
-./smoketest.sh path/to/receipt.jpg
-```
-
-Reads `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` (fallback `SUPABASE_ANON_KEY`) from `.env`. Exit 0 = OCR pipeline is healthy.
-
----
-
 ## Release Build (Google Play Store)
 
 The Android release build targets `compileSdk = 36` / `targetSdk = 36`, uses R8 minification, and is distributed to Google Play as an App Bundle.
 
 - Release guide: [docs/release-play-store.md](docs/release-play-store.md)
-- Release readiness checklist: [TODO_RELEASE.md](TODO_RELEASE.md)
+- Release readiness checklist: [TODO.md](TODO.md)
 - GitHub Actions workflow: [Build Play Store AAB](.github/workflows/playstore.yml)
 
 ---
@@ -278,7 +272,7 @@ The Android release build targets `compileSdk = 36` / `targetSdk = 36`, uses R8 
 - [License](LICENSE)
 - [Privacy Policy](https://bagistruk.vercel.app/privacy)
 - [Terms of Service](docs/terms-of-service.md)
-- [Release TODO](TODO_RELEASE.md)
+- [Release TODO](TODO.md)
 - [Technical Documentation](PROJECT_SUMMARY.md)
 
 ## Contributing

@@ -97,7 +97,6 @@ Future<String?> _bootstrap(PasswordRecoverySession recovery) async {
   // (early-return kalau `_initialized == true`), aman dipanggil kapan saja.
   unawaited(_initAdsBestEffort());
 
-  // Sengaja TIDAK eager-anonymous sign-in di sini. supabase_flutter sudah
   // Eager anonymous sign-in: jika tidak ada session sama sekali (fresh
   // install, no persisted session), sign-in anonymous sekarang supaya:
   // 1. Legal acceptance gate fire di cold start, BUKAN mid-flow setelah
@@ -107,7 +106,7 @@ Future<String?> _bootstrap(PasswordRecoverySession recovery) async {
   // Guard eksplisit `currentSession == null` -- kalau ada persisted email
   // session dari launch sebelumnya, signInAnonymously() TIDAK dipanggil
   // sehingga tidak terjadi race condition yang dulu jadi gotcha di
-  // CLAUDE.md. Lihat TODO_EMAIL_CONFIRMATION_SIDE_EFFECTS.md untuk
+  // CLAUDE.md. Lihat TODO.md untuk
   // side effect yang dulu menulis marketing opt-in + welcome marker sebelum
   // user konfirmasi email — sudah di-refactor ke pending action lokal yang
   // dieksekusi setelah email confirmation callback).

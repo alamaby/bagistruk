@@ -264,12 +264,12 @@ Severity:
 ## P3 — Product Backlog
 
 ### Plus Features
-- [ ] Excel/XLSX export per bill.
+- [x] Excel/XLSX export per bill.
 - [ ] Pertimbangkan batch multi-receipt sebagai Plus benefit.
 - [ ] Attach original receipt image.
-- [ ] Smart expense categories/tags.
+- [x] Smart expense categories/tags.
 - [ ] Permanent cloud sync dan cross-device backup/restore.
-- [ ] Priority OCR retry/failover.
+- [x] Priority OCR retry/failover.
 
 ### Notifikasi Scan Selesai di Background
 - [ ] Deteksi lifecycle Android saat user menekan Home atau meminimalkan aplikasi ketika OCR berjalan.
