@@ -162,6 +162,8 @@ class _BillShareLinkSectionState extends ConsumerState<BillShareLinkSection> {
       messenger.showSnackBar(
         SnackBar(
           content: Text(message),
+          behavior: SnackBarBehavior.floating,
+          persist: false,
           action: SnackBarAction(
             label: l10n.splitSummaryShare,
             onPressed: () {
@@ -187,6 +189,8 @@ class _BillShareLinkSectionState extends ConsumerState<BillShareLinkSection> {
       messenger.showSnackBar(
         SnackBar(
           content: Text(l10n.shareLinkFreeLimit),
+          behavior: SnackBarBehavior.floating,
+          persist: false,
           action: SnackBarAction(
             label: l10n.billingUpgradePlus,
             onPressed: () => context.pushNamed(Routes.settingsName),

@@ -10,6 +10,7 @@ import '../../../core/router/routes.dart';
 import '../../../l10n/generated/app_l10n.dart';
 import '../providers/bill_templates_notifier.dart';
 import '../../history/providers/history_list_notifier.dart';
+import '../../insights/providers/monthly_spending_insight_provider.dart';
 
 /// M4/F12 template picker bottom sheet. Lists the owner's templates
 /// (newest first) with per-row Use + delete; instantiate navigates to the
@@ -147,6 +148,7 @@ class _BillTemplatesSheetState extends ConsumerState<BillTemplatesSheet> {
         return;
       }
       ref.invalidate(historyListProvider);
+      ref.invalidate(monthlySpendingInsightProvider);
       Navigator.of(context).pop();
       // Fire-and-forget via the opener's context (this sheet's context is
       // deactivated by the pop above); navigation owns its own lifecycle.

@@ -328,9 +328,9 @@
       }
     }
   },
-  "deletedBillsSettingsLockedSubtitle": "Khusus Plus. Pulihkan bill yang tidak sengaja dihapus dalam 30 hari.",
+  "deletedBillsSettingsLockedSubtitle": "Khusus Plus. Pulihkan bill yang tidak sengaja dihapus dalam 90 hari.",
   "deletedBillsLockedTitle": "Pulihkan bill terhapus dengan Plus",
-  "deletedBillsLockedSubtitle": "Bill terhapus disimpan selama 30 hari agar pengguna Plus bisa memulihkan penghapusan tidak sengaja.",
+  "deletedBillsLockedSubtitle": "Bill terhapus disimpan selama 90 hari agar pengguna Plus bisa memulihkan penghapusan tidak sengaja.",
   "deletedBillsEmpty": "Belum ada bill terhapus.",
   "deletedBillDeletedAt": "Dihapus {date}",
   "@deletedBillDeletedAt": {
@@ -361,7 +361,7 @@
   },
   "deleteBillAction": "Hapus",
   "deleteBillConfirmTitle": "Hapus bill ini?",
-  "deleteBillConfirmBody": "{title} ({total}) akan dipindahkan ke Bill terhapus. Pengguna Plus bisa memulihkannya dalam {days} hari.",
+  "deleteBillConfirmBody": "{title} ({total}) akan dipindahkan ke Bill terhapus selama {days} hari. Pemulihan tersedia untuk pengguna Plus.",
   "@deleteBillConfirmBody": {
     "placeholders": {
       "title": {

@@ -604,14 +604,14 @@ class AppL10nId extends AppL10n {
 
   @override
   String get deletedBillsSettingsLockedSubtitle =>
-      'Khusus Plus. Pulihkan bill yang tidak sengaja dihapus dalam 30 hari.';
+      'Khusus Plus. Pulihkan bill yang tidak sengaja dihapus dalam 90 hari.';
 
   @override
   String get deletedBillsLockedTitle => 'Pulihkan bill terhapus dengan Plus';
 
   @override
   String get deletedBillsLockedSubtitle =>
-      'Bill terhapus disimpan selama 30 hari agar pengguna Plus bisa memulihkan penghapusan tidak sengaja.';
+      'Bill terhapus disimpan selama 90 hari agar pengguna Plus bisa memulihkan penghapusan tidak sengaja.';
 
   @override
   String get deletedBillsEmpty => 'Belum ada bill terhapus.';
@@ -648,7 +648,7 @@ class AppL10nId extends AppL10n {
 
   @override
   String deleteBillConfirmBody(String title, String total, int days) {
-    return '$title ($total) akan dipindahkan ke Bill terhapus. Pengguna Plus bisa memulihkannya dalam $days hari.';
+    return '$title ($total) akan dipindahkan ke Bill terhapus selama $days hari. Pemulihan tersedia untuk pengguna Plus.';
   }
 
   @override

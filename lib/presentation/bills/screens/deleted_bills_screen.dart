@@ -116,10 +116,12 @@ class _DeletedBillTile extends StatelessWidget {
     final dateFormat = AppFormat.longDate(
       AppFormat.intlLocaleOf(Localizations.localeOf(context)),
     );
+    final localDeletedAt = bill.deletedAt.toLocal();
+    final localExpiresAt = bill.deleteExpiresAt.toLocal();
     final deletedAt =
-        '${dateFormat.format(bill.deletedAt)}'
-        ' ${DateFormat.Hm(AppFormat.intlLocaleOf(Localizations.localeOf(context))).format(bill.deletedAt)}';
-    final expiresAt = dateFormat.format(bill.deleteExpiresAt);
+        '${dateFormat.format(localDeletedAt)}'
+        ' ${DateFormat.Hm(AppFormat.intlLocaleOf(Localizations.localeOf(context))).format(localDeletedAt)}';
+    final expiresAt = dateFormat.format(localExpiresAt);
     final daysLeft = PlusFeatureLimits.trashDaysRemaining(bill.deleteExpiresAt);
 
     return Card(

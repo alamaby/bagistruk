@@ -328,9 +328,9 @@
       }
     }
   },
-  "deletedBillsSettingsLockedSubtitle": "Plus only. Restore accidentally deleted bills within 30 days.",
+  "deletedBillsSettingsLockedSubtitle": "Plus only. Restore accidentally deleted bills within 90 days.",
   "deletedBillsLockedTitle": "Restore deleted bills with Plus",
-  "deletedBillsLockedSubtitle": "Deleted bills are kept for 30 days so Plus users can recover accidental deletions.",
+  "deletedBillsLockedSubtitle": "Deleted bills are kept for 90 days so Plus users can recover accidental deletions.",
   "deletedBillsEmpty": "No deleted bills.",
   "deletedBillDeletedAt": "Deleted {date}",
   "@deletedBillDeletedAt": {
@@ -361,7 +361,7 @@
   },
   "deleteBillAction": "Delete",
   "deleteBillConfirmTitle": "Delete this bill?",
-  "deleteBillConfirmBody": "{title} ({total}) will move to Deleted bills. Plus users can restore it within {days} days.",
+  "deleteBillConfirmBody": "{title} ({total}) will move to Deleted bills for {days} days. Restore is available with Plus.",
   "@deleteBillConfirmBody": {
     "placeholders": {
       "title": {

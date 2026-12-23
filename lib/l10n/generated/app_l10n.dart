@@ -1124,7 +1124,7 @@ abstract class AppL10n {
   /// No description provided for @deletedBillsSettingsLockedSubtitle.
   ///
   /// In id, this message translates to:
-  /// **'Khusus Plus. Pulihkan bill yang tidak sengaja dihapus dalam 30 hari.'**
+  /// **'Khusus Plus. Pulihkan bill yang tidak sengaja dihapus dalam 90 hari.'**
   String get deletedBillsSettingsLockedSubtitle;
 
   /// No description provided for @deletedBillsLockedTitle.
@@ -1136,7 +1136,7 @@ abstract class AppL10n {
   /// No description provided for @deletedBillsLockedSubtitle.
   ///
   /// In id, this message translates to:
-  /// **'Bill terhapus disimpan selama 30 hari agar pengguna Plus bisa memulihkan penghapusan tidak sengaja.'**
+  /// **'Bill terhapus disimpan selama 90 hari agar pengguna Plus bisa memulihkan penghapusan tidak sengaja.'**
   String get deletedBillsLockedSubtitle;
 
   /// No description provided for @deletedBillsEmpty.
@@ -1196,7 +1196,7 @@ abstract class AppL10n {
   /// No description provided for @deleteBillConfirmBody.
   ///
   /// In id, this message translates to:
-  /// **'{title} ({total}) akan dipindahkan ke Bill terhapus. Pengguna Plus bisa memulihkannya dalam {days} hari.'**
+  /// **'{title} ({total}) akan dipindahkan ke Bill terhapus selama {days} hari. Pemulihan tersedia untuk pengguna Plus.'**
   String deleteBillConfirmBody(String title, String total, int days);
 
   /// No description provided for @deleteBillSuccess.

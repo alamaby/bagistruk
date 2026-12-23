@@ -235,13 +235,12 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                     ),
                   ),
                   IconButton(
-                    tooltip: l10n.historyFilterTooltip,
+                    tooltip: filter.hasActiveFilters
+                        ? '${l10n.historyFilterTooltip} (${l10n.historyFilterActiveBadge})'
+                        : l10n.historyFilterTooltip,
                     icon: Badge(
                       isLabelVisible: filter.hasActiveFilters,
-                      label: Text(
-                        l10n.historyFilterActiveBadge,
-                        style: const TextStyle(fontSize: 10),
-                      ),
+                      smallSize: 8,
                       child: const Icon(Icons.tune),
                     ),
                     onPressed: () =>
@@ -427,6 +426,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                             context,
                             ref,
                             bill.id,
+                            bill.title,
                             currency.format(bill.totalAmount),
                           );
                           return false;
@@ -556,22 +556,34 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
     BuildContext context,
     WidgetRef ref,
     String billId,
+    String billTitle,
     String formattedTotal,
   ) async {
     final l10n = AppL10n.of(context);
+    // soft_delete_bill stamps delete_expires_at once at delete time using the
+    // user's active tier (Free 30 days / Plus 90 days), so the dialog warns
+    // with the exact retention period applied to this deletion.
     final retentionDays = PlusFeatureLimits.trashRetentionDays(
       isPlus: switch (ref.read(ocrCreditStatusProvider)) {
         AsyncData(:final value) => value?.isPlus ?? false,
         _ => false,
       },
     );
+    final displayTitle = billTitle.trim();
+    final confirmBody = displayTitle.isEmpty
+        ? l10n
+              .deleteBillConfirmBody('', formattedTotal, retentionDays)
+              .trimLeft()
+        : l10n.deleteBillConfirmBody(
+            displayTitle,
+            formattedTotal,
+            retentionDays,
+          );
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text(l10n.deleteBillConfirmTitle),
-        content: Text(
-          l10n.deleteBillConfirmBody('', formattedTotal, retentionDays),
-        ),
+        content: Text(confirmBody),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(false),

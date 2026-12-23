@@ -749,6 +749,42 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
     });
 
+    testWidgets('filter button shows dot badge without clipped text label', (
+      tester,
+    ) async {
+      final state = HistoryListState(
+        isLoadingInitial: false,
+        items: [bill('1')],
+        summary: const HistorySummary(
+          totalBillCount: 1,
+          availableCurrencies: ['IDR'],
+          outstanding: <OutstandingByCurrency>[],
+        ),
+        hasMore: false,
+      );
+      await tester.pumpWidget(
+        buildApp(
+          listState: state,
+          filterState: const HistoryFilterState(query: 'kopi'),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+
+      final badgeFinder = find.byType(Badge);
+      expect(badgeFinder, findsOneWidget);
+      final badge = tester.widget<Badge>(badgeFinder);
+      expect(badge.isLabelVisible, isTrue);
+      expect(badge.label, isNull);
+      expect(badge.smallSize, 8);
+      expect(
+        find.byTooltip('Urutkan & filter (Aktif)'),
+        findsOneWidget,
+      );
+
+      await tester.pumpWidget(const SizedBox.shrink());
+    });
+
     testWidgets('no pagination label when items empty (loading initial)', (
       tester,
     ) async {
@@ -1088,6 +1124,11 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Hapus bill ini?'), findsOneWidget);
+      expect(find.textContaining('Bill 1 ('), findsOneWidget);
+      expect(
+        find.text('Bill 1 (Rp 10.000) akan dipindahkan ke Bill terhapus selama 30 hari. Pemulihan tersedia untuk pengguna Plus.'),
+        findsOneWidget,
+      );
 
       await tester.tap(find.text('Batal'));
       await tester.pumpAndSettle();

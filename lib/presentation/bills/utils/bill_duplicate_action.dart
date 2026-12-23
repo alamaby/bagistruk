@@ -8,6 +8,7 @@ import '../../../core/error/result.dart';
 import '../../../core/router/routes.dart';
 import '../../../l10n/generated/app_l10n.dart';
 import '../../history/providers/history_list_notifier.dart';
+import '../../insights/providers/monthly_spending_insight_provider.dart';
 import '../providers/bill_duplicator_provider.dart';
 
 /// Duplicates [billId], surfaces localized snackbar feedback, invalidates
@@ -30,6 +31,7 @@ Future<void> duplicateBillWithFeedback(
         ..showSnackBar(SnackBar(content: Text(l10n.billDuplicateFailed)));
     case Success(:final data):
       ref.invalidate(historyListProvider);
+      ref.invalidate(monthlySpendingInsightProvider);
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
         ..showSnackBar(SnackBar(content: Text(l10n.billDuplicateSuccess)));

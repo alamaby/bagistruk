@@ -9,6 +9,8 @@ import '../../../domain/entities/bill.dart';
 import '../../../domain/entities/item.dart';
 import '../../../domain/entities/participant.dart';
 import '../../../domain/services/bill_calculator.dart';
+import '../../history/providers/history_list_notifier.dart';
+import '../../insights/providers/monthly_spending_insight_provider.dart';
 import 'split_notifier.dart' show ParticipantTotal;
 
 part 'bill_detail_notifier.freezed.dart';
@@ -187,6 +189,10 @@ class BillDetailNotifier extends _$BillDetailNotifier {
         }
       }
     }
+    // Keep History summary and Monthly Insight outstanding totals in sync
+    // after payment-status mutations without requiring pull-to-refresh.
+    ref.invalidate(historyListProvider);
+    ref.invalidate(monthlySpendingInsightProvider);
     return null;
   }
 

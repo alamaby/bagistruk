@@ -4,6 +4,7 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 
 import '../../../l10n/generated/app_l10n.dart';
 import '../../history/providers/history_list_notifier.dart';
+import '../../insights/providers/monthly_spending_insight_provider.dart';
 import '../providers/bill_detail_notifier.dart';
 import '../providers/bill_templates_notifier.dart';
 import '../utils/bill_duplicate_action.dart';
@@ -114,6 +115,7 @@ class _BillDetailMenuState extends ConsumerState<BillDetailMenu> {
         return;
       }
       ref.invalidate(historyListProvider);
+      ref.invalidate(monthlySpendingInsightProvider);
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
         ..showSnackBar(SnackBar(content: Text(l10n.billRenameSuccess)));

@@ -76,7 +76,11 @@ class BillTemplates extends _$BillTemplates {
               ? const TemplateActionResult.limited()
               : const TemplateActionResult.failed();
         case Success():
-          ref.invalidateSelf();
+          // Callers on BillDetailScreen do not watch billTemplatesProvider, so
+          // the auto-dispose provider may already be disposed when the RPC
+          // returns. Skip invalidateSelf() instead of letting Riverpod throw
+          // and show a false failure snackbar for a template that succeeded.
+          if (ref.mounted) ref.invalidateSelf();
           return const TemplateActionResult.ok();
       }
     } catch (e, st) {
@@ -110,7 +114,7 @@ class BillTemplates extends _$BillTemplates {
           );
           return null;
         case Success(:final data):
-          ref.invalidateSelf();
+          if (ref.mounted) ref.invalidateSelf();
           return data;
       }
     } catch (e, st) {
@@ -140,7 +144,7 @@ class BillTemplates extends _$BillTemplates {
         );
         return false;
       }
-      ref.invalidateSelf();
+      if (ref.mounted) ref.invalidateSelf();
       return true;
     } catch (e, st) {
       AppLogger.error('BillTemplates.remove failed', e, st);

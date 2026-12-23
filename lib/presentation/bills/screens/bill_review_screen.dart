@@ -18,6 +18,7 @@ import '../../credits/providers/ocr_credit_status_provider.dart';
 import '../../history/providers/history_list_notifier.dart';
 import '../../history/utils/bill_category.dart';
 import '../../history/utils/bill_category_labels.dart';
+import '../../insights/providers/monthly_spending_insight_provider.dart';
 import '../../settings/widgets/currency_picker_sheet.dart';
 import '../../shared/widgets/app_scaffold.dart';
 import '../../shared/widgets/plus_info_icon.dart';
@@ -173,6 +174,7 @@ class _BillReviewScreenState extends ConsumerState<BillReviewScreen> {
         // showing a stale summary): force a refetch so the new bill appears
         // without the user pulling to refresh.
         ref.invalidate(historyListProvider);
+        ref.invalidate(monthlySpendingInsightProvider);
         unawaited(
           context.pushNamed(
             Routes.billSplitName,

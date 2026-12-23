@@ -108,6 +108,33 @@ void main() {
       expect(result.ok, isFalse);
       expect(result.limited, isTrue);
     });
+
+    test('returns ok even when auto-dispose provider has no listener', () async {
+      // Mirrors BillDetailScreen calling createFromBill without watching
+      // billTemplatesProvider: the provider may be disposed during the async
+      // RPC gap, so post-success ref.invalidateSelf() must be guarded.
+      final unsubscribed = ProviderContainer(
+        overrides: [billRepositoryProvider.overrideWithValue(mockRepo)],
+      );
+      addTearDown(unsubscribed.dispose);
+
+      when(
+        mockRepo.createTemplateFromBill(
+          billId: anyNamed('billId'),
+          name: anyNamed('name'),
+        ),
+      ).thenAnswer((_) async {
+        await Future<void>.delayed(Duration.zero);
+        return const Result.success('template-id');
+      });
+
+      final result = await unsubscribed
+          .read(billTemplatesProvider.notifier)
+          .createFromBill(billId: 'bill-1', name: 'Template Free');
+
+      expect(result.ok, isTrue);
+      expect(result.failed, isFalse);
+    });
   });
 
   group('BillTemplates.instantiate session guard', () {

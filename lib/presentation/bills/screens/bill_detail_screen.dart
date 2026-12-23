@@ -50,6 +50,9 @@ class BillDetailScreen extends ConsumerWidget {
   /// popping, so the device back button does not land the user back on
   /// review/split screens. Anon users have no history tab; send them to scan.
   void _goHome(BuildContext context, WidgetRef ref) {
+    // Clear any transient snackbar (e.g. share-link copied) so it cannot
+    // linger over bottom CTAs on Scan/History after leaving bill detail.
+    ScaffoldMessenger.maybeOf(context)?.hideCurrentSnackBar();
     final snap = switch (ref.read(authStateProvider)) {
       AsyncData<AuthSnapshot>(:final value) => value,
       _ => null,
@@ -80,7 +83,10 @@ class BillDetailScreen extends ConsumerWidget {
             IconButton(
               icon: const Icon(Icons.document_scanner_outlined),
               tooltip: AppL10n.of(context).billDetailScanAnotherTooltip,
-              onPressed: () => context.go(Routes.scan),
+              onPressed: () {
+                ScaffoldMessenger.maybeOf(context)?.hideCurrentSnackBar();
+                context.go(Routes.scan);
+              },
             ),
           ],
         ),

@@ -605,14 +605,14 @@ class AppL10nEn extends AppL10n {
 
   @override
   String get deletedBillsSettingsLockedSubtitle =>
-      'Plus only. Restore accidentally deleted bills within 30 days.';
+      'Plus only. Restore accidentally deleted bills within 90 days.';
 
   @override
   String get deletedBillsLockedTitle => 'Restore deleted bills with Plus';
 
   @override
   String get deletedBillsLockedSubtitle =>
-      'Deleted bills are kept for 30 days so Plus users can recover accidental deletions.';
+      'Deleted bills are kept for 90 days so Plus users can recover accidental deletions.';
 
   @override
   String get deletedBillsEmpty => 'No deleted bills.';
@@ -649,7 +649,7 @@ class AppL10nEn extends AppL10n {
 
   @override
   String deleteBillConfirmBody(String title, String total, int days) {
-    return '$title ($total) will move to Deleted bills. Plus users can restore it within $days days.';
+    return '$title ($total) will move to Deleted bills for $days days. Restore is available with Plus.';
   }
 
   @override
