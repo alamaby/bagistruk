@@ -307,23 +307,31 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                     ),
                     trailing: const Icon(Icons.chevron_right),
                     onTap: () async {
-                      final next = await showLanguagePickerSheet(context, language);
+                      final next = await showLanguagePickerSheet(
+                        context,
+                        language,
+                        l10n: l10n,
+                      );
                       if (next != null && next != language) onPickLanguage(next);
                     },
                   ),
                   const Divider(height: 1),
-ListTile(
-      leading: const Icon(Icons.payments_outlined),
-      title: Text(l10n.onboardingPreferencesCurrency),
-      subtitle: Text(CurrencyFormatter.displayName(currency)),
-      trailing: const Icon(Icons.chevron_right),
-      onTap: () async {
-        final next = await showCurrencyPickerSheet(context, currency);
-        if (next != null && next != currency) {
-          onPickCurrency(next);
-        }
-      },
-    ),
+                  ListTile(
+                    leading: const Icon(Icons.payments_outlined),
+                    title: Text(l10n.onboardingPreferencesCurrency),
+                    subtitle: Text(CurrencyFormatter.displayName(currency)),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () async {
+                      final next = await showCurrencyPickerSheet(
+                        context,
+                        currency,
+                        l10n: l10n,
+                      );
+                      if (next != null && next != currency) {
+                        onPickCurrency(next);
+                      }
+                    },
+                  ),
                   const Divider(height: 1),
                   ListTile(
                     leading: Icon(themeModeIcon(theme)),
@@ -331,7 +339,11 @@ ListTile(
                     subtitle: Text(themeModeLabel(l10n, theme)),
                     trailing: const Icon(Icons.chevron_right),
                     onTap: () async {
-                      final next = await showThemePickerSheet(context, theme);
+                      final next = await showThemePickerSheet(
+                        context,
+                        theme,
+                        l10n: l10n,
+                      );
                       if (next != null && next != theme) onPickTheme(next);
                     },
                   ),
@@ -379,14 +391,17 @@ ListTile(
                 Semantics(
                   image: true,
                   label: title,
-                  child: Image.asset(
-                    imageAsset,
-                    height: 250.h,
-                    fit: BoxFit.contain,
-                    errorBuilder: (_, _, _) => Icon(
-                      Icons.image_not_supported_outlined,
-                      size: 100.r,
-                      color: scheme.primary,
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(20.r),
+                    child: Image.asset(
+                      imageAsset,
+                      height: 250.h,
+                      fit: BoxFit.contain,
+                      errorBuilder: (_, _, _) => Icon(
+                        Icons.image_not_supported_outlined,
+                        size: 100.r,
+                        color: scheme.primary,
+                      ),
                     ),
                   ),
                 ),

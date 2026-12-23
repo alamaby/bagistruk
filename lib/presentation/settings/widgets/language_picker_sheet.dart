@@ -3,12 +3,16 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 
 import '../../../l10n/generated/app_l10n.dart';
 
-Future<String?> showLanguagePickerSheet(BuildContext context, String current) {
+Future<String?> showLanguagePickerSheet(
+  BuildContext context,
+  String current, {
+  AppL10n? l10n,
+}) {
   return showModalBottomSheet<String>(
     context: context,
     showDragHandle: true,
     builder: (ctx) {
-      final l10n = AppL10n.of(ctx);
+      final resolvedL10n = l10n ?? AppL10n.of(ctx);
       final scheme = Theme.of(ctx).colorScheme;
       return Padding(
         padding: EdgeInsets.only(bottom: 16.h),
@@ -18,7 +22,7 @@ Future<String?> showLanguagePickerSheet(BuildContext context, String current) {
             Padding(
               padding: EdgeInsets.fromLTRB(24.w, 8.h, 24.w, 8.h),
               child: Text(
-                l10n.languageLabel,
+                resolvedL10n.languageLabel,
                 style: Theme.of(ctx).textTheme.titleMedium,
               ),
             ),
@@ -26,14 +30,14 @@ Future<String?> showLanguagePickerSheet(BuildContext context, String current) {
               value: 'id',
               groupValue: current,
               onChanged: (v) => Navigator.of(ctx).pop(v),
-              title: Text(l10n.languageIndonesian),
+              title: Text(resolvedL10n.languageIndonesian),
               activeColor: scheme.primary,
             ),
             RadioListTile<String>(
               value: 'en',
               groupValue: current,
               onChanged: (v) => Navigator.of(ctx).pop(v),
-              title: Text(l10n.languageEnglish),
+              title: Text(resolvedL10n.languageEnglish),
               activeColor: scheme.primary,
             ),
           ],

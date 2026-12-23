@@ -1442,7 +1442,7 @@ abstract class AppL10n {
   /// No description provided for @registerLoginLink.
   ///
   /// In id, this message translates to:
-  /// **'Login'**
+  /// **'Masuk'**
   String get registerLoginLink;
 
   /// No description provided for @legalAcceptanceAppBarTitle.

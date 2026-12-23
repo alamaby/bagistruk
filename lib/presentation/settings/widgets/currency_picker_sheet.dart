@@ -4,18 +4,23 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import '../../../core/format/currency_formatter.dart';
 import '../../../l10n/generated/app_l10n.dart';
 
-Future<String?> showCurrencyPickerSheet(BuildContext context, String current) {
+Future<String?> showCurrencyPickerSheet(
+  BuildContext context,
+  String current, {
+  AppL10n? l10n,
+}) {
   return showModalBottomSheet<String>(
     context: context,
     isScrollControlled: true,
     showDragHandle: true,
-    builder: (ctx) => _CurrencyPickerSheet(current: current),
+    builder: (ctx) => _CurrencyPickerSheet(current: current, l10n: l10n),
   );
 }
 
 class _CurrencyPickerSheet extends StatefulWidget {
-  const _CurrencyPickerSheet({required this.current});
+  const _CurrencyPickerSheet({required this.current, this.l10n});
   final String current;
+  final AppL10n? l10n;
 
   @override
   State<_CurrencyPickerSheet> createState() => _CurrencyPickerSheetState();
@@ -33,7 +38,7 @@ class _CurrencyPickerSheetState extends State<_CurrencyPickerSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final l10n = AppL10n.of(context);
+    final l10n = widget.l10n ?? AppL10n.of(context);
     final definitions = CurrencyFormatter.definitions;
     final filtered = definitions.where(
       (d) => CurrencyFormatter.matchesQuery(d, _query),

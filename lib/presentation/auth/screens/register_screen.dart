@@ -158,7 +158,12 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     final l10n = AppL10n.of(context);
     final scheme = Theme.of(context).colorScheme;
 
-    return Scaffold(
+    return PopScope(
+      canPop: context.canPop(),
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && context.mounted) context.go(Routes.scan);
+      },
+      child: Scaffold(
       appBar: AppBar(
         title: Text(l10n.registerTitle),
         leading: IconButton(
@@ -322,7 +327,9 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                       ),
                     ),
                     GestureDetector(
-                      onTap: _busy ? null : () => context.go(Routes.login),
+                      onTap: _busy
+                          ? null
+                          : () => context.pushReplacement(Routes.login),
                       child: Text(
                         l10n.registerLoginLink,
                         style: TextStyle(
@@ -338,6 +345,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
             ),
           ),
         ),
+      ),
       ),
     );
   }

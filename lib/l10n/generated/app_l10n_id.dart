@@ -785,7 +785,7 @@ class AppL10nId extends AppL10n {
   String get registerHaveAccount => 'Sudah punya akun? ';
 
   @override
-  String get registerLoginLink => 'Login';
+  String get registerLoginLink => 'Masuk';
 
   @override
   String get legalAcceptanceAppBarTitle => 'Persetujuan Hukum';

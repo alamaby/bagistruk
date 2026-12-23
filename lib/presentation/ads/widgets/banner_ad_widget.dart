@@ -39,6 +39,10 @@ class _BannerAdWidgetState extends ConsumerState<BannerAdWidget>
   bool _hasBuilt = false;
   bool _isBuilding = false;
   bool _adsActive = false;
+  // Set before `_controller.dispose()` because disposing the ad source can
+  // invoke `onAdChanged(null)` synchronously while `mounted` is still true,
+  // throwing on `setState()` during `finalizeTree()` and leaving zombie nodes.
+  bool _disposed = false;
 
   @override
   void initState() {
@@ -56,7 +60,9 @@ class _BannerAdWidgetState extends ConsumerState<BannerAdWidget>
         // Status changes before the first build or synchronously during build
         // are already reflected by the direct `status` read in build(); only
         // schedule a rebuild for asynchronous status transitions afterwards.
-        if (_hasBuilt && !_isBuilding && mounted) setState(() {});
+        if (!_disposed && _hasBuilt && !_isBuilding && mounted) {
+          setState(() {});
+        }
       },
     );
   }
@@ -83,13 +89,14 @@ class _BannerAdWidgetState extends ConsumerState<BannerAdWidget>
 
   @override
   void dispose() {
+    _disposed = true;
     WidgetsBinding.instance.removeObserver(this);
     _controller.dispose();
     super.dispose();
   }
 
   void _onAdChanged(BannerAd? ad) {
-    if (!mounted || identical(_ad, ad)) return;
+    if (_disposed || !mounted || identical(_ad, ad)) return;
     if (_isBuilding) {
       _ad = ad;
       return;

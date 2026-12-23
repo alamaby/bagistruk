@@ -187,4 +187,43 @@ void main() {
     await tester.pump();
     expect(_placeholder(), findsNothing);
   });
+
+  testWidgets('unmounting while disposeCurrent invokes status callback throws no error', (
+    tester,
+  ) async {
+    final source = _SyncDisposeCallbackSource();
+    await tester.pumpWidget(buildApp(_freeStatus, adSource: source));
+    await tester.pump();
+    expect(source.loadCalls, 1);
+
+    await tester.pumpWidget(const MaterialApp(home: Scaffold()));
+    await tester.pump();
+
+    expect(tester.takeException(), isNull);
+    expect(source.disposeCalls, greaterThan(0));
+  });
+}
+
+class _SyncDisposeCallbackSource implements BannerAdSource {
+  int loadCalls = 0;
+  int disposeCalls = 0;
+  BannerAdCallbacks? _callbacks;
+
+  @override
+  Future<bool> canRequestAds() async => true;
+
+  @override
+  Future<void> waitForSdkReady() => Future<void>.value();
+
+  @override
+  void load(BannerAdCallbacks callbacks) {
+    loadCalls++;
+    _callbacks = callbacks;
+  }
+
+  @override
+  void disposeCurrent() {
+    disposeCalls++;
+    _callbacks?.onFailed(0, 'disposed');
+  }
 }

@@ -16,6 +16,7 @@ import 'core/format/app_format.dart';
 import 'core/format/device_locale_defaults.dart';
 import 'core/utils/app_logger.dart';
 import 'data/providers.dart';
+import 'data/services/cached_user_preferences.dart';
 import 'data/services/deep_link_handler.dart';
 import 'data/services/password_recovery_session.dart';
 import 'l10n/generated/app_l10n.dart';
@@ -37,6 +38,7 @@ Future<void> main() async {
   // initial link processing (which happens inside _bootstrap).
   final recovery = await PasswordRecoverySession.create();
   DeepLinkHandler.configure(recovery);
+  final cachedPrefs = await CachedUserPreferences.load();
 
   final initError = await _bootstrap(recovery);
 
@@ -48,7 +50,10 @@ Future<void> main() async {
 
   runApp(
     ProviderScope(
-      overrides: [passwordRecoverySessionProvider.overrideWithValue(recovery)],
+      overrides: [
+        passwordRecoverySessionProvider.overrideWithValue(recovery),
+        cachedUserPreferencesProvider.overrideWithValue(cachedPrefs),
+      ],
       child: const BagiStrukApp(),
     ),
   );

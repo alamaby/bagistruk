@@ -21,7 +21,9 @@ class OnboardingNotifier extends _$OnboardingNotifier {
       version: Onboarding.version,
     );
     if (res is Success<void>) {
-      ref.invalidate(profileProvider);
+      ref
+          .read(profileProvider.notifier)
+          .markOnboardingCompletedLocally(DateTime.now().toUtc());
     }
     return res;
   }

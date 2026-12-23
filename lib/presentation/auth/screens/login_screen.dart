@@ -346,7 +346,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       ),
                     ),
                     GestureDetector(
-                      onTap: _busy ? null : () => context.go(Routes.register),
+                      onTap: _busy
+                          ? null
+                          : () => context.pushReplacement(Routes.register),
                       child: Text(
                         l10n.loginRegisterLink,
                         style: TextStyle(

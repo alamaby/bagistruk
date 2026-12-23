@@ -7,6 +7,7 @@ import '../../../core/error/failure.dart';
 import '../../../core/error/result.dart';
 import '../../../core/utils/app_logger.dart';
 import '../../../data/providers.dart';
+import '../../../data/services/cached_user_preferences.dart';
 import '../../../domain/entities/user_profile.dart';
 import '../../auth/providers/auth_providers.dart';
 
@@ -35,9 +36,30 @@ class ProfileNotifier extends _$ProfileNotifier {
     final repo = ref.watch(profileRepositoryProvider);
     final result = await repo.getCurrentProfile();
     return switch (result) {
-      Success(:final data) => data,
+      Success(:final data) => _cacheAndReturn(data),
       ResultFailure(:final failure) => throw _FailureException(failure),
     };
+  }
+
+  UserProfile _cacheAndReturn(UserProfile data) {
+    final cache = ref.read(cachedUserPreferencesProvider);
+    if (cache != null) {
+      unawaited(
+        cache.save(
+          language: data.languagePref,
+          theme: data.themePref,
+          currency: data.defaultCurrency,
+        ),
+      );
+    }
+    return data;
+  }
+
+  /// Patches the completion timestamp in memory without invalidating the
+  /// profile, avoiding a transient loading state and double router redirect
+  /// while leaving onboarding.
+  void markOnboardingCompletedLocally(DateTime completedAt) {
+    _patch((p) => p.copyWith(onboardingCompletedAt: completedAt));
   }
 
   Future<Result<void>> updateDisplayName(String name) async {
@@ -56,6 +78,7 @@ class ProfileNotifier extends _$ProfileNotifier {
         .updateDefaultCurrency(code);
     if (res is Success<void>) {
       _patch((p) => p.copyWith(defaultCurrency: code));
+      unawaited(ref.read(cachedUserPreferencesProvider)?.save(currency: code));
     }
     return res;
   }
@@ -64,6 +87,7 @@ class ProfileNotifier extends _$ProfileNotifier {
     final res = await ref.read(profileRepositoryProvider).updateLanguage(code);
     if (res is Success<void>) {
       _patch((p) => p.copyWith(languagePref: code));
+      unawaited(ref.read(cachedUserPreferencesProvider)?.save(language: code));
     }
     return res;
   }
@@ -92,6 +116,15 @@ class ProfileNotifier extends _$ProfileNotifier {
           themePref: themeMode,
         ),
       );
+      unawaited(
+        ref
+            .read(cachedUserPreferencesProvider)
+            ?.save(
+              currency: currencyCode,
+              language: languageCode,
+              theme: themeMode,
+            ),
+      );
     }
     return res;
   }
@@ -100,6 +133,7 @@ class ProfileNotifier extends _$ProfileNotifier {
     final res = await ref.read(profileRepositoryProvider).updateThemePref(mode);
     if (res is Success<void>) {
       _patch((p) => p.copyWith(themePref: mode));
+      unawaited(ref.read(cachedUserPreferencesProvider)?.save(theme: mode));
     }
     return res;
   }

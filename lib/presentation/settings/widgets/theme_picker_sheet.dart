@@ -25,12 +25,16 @@ ThemeMode themeModeFromPref(String mode) => switch (mode) {
 
 /// Bottom-sheet theme picker shared by onboarding and Settings. Mirrors the
 /// language/currency sheets so all three preference pickers look alike.
-Future<String?> showThemePickerSheet(BuildContext context, String current) {
+Future<String?> showThemePickerSheet(
+  BuildContext context,
+  String current, {
+  AppL10n? l10n,
+}) {
   return showModalBottomSheet<String>(
     context: context,
     showDragHandle: true,
     builder: (ctx) {
-      final l10n = AppL10n.of(ctx);
+      final resolvedL10n = l10n ?? AppL10n.of(ctx);
       final scheme = Theme.of(ctx).colorScheme;
       return Padding(
         padding: EdgeInsets.only(bottom: 16.h),
@@ -40,7 +44,7 @@ Future<String?> showThemePickerSheet(BuildContext context, String current) {
             Padding(
               padding: EdgeInsets.fromLTRB(24.w, 8.h, 24.w, 8.h),
               child: Text(
-                l10n.themeLabel,
+                resolvedL10n.themeLabel,
                 style: Theme.of(ctx).textTheme.titleMedium,
               ),
             ),
@@ -49,7 +53,7 @@ Future<String?> showThemePickerSheet(BuildContext context, String current) {
                 value: mode,
                 groupValue: current,
                 onChanged: (v) => Navigator.of(ctx).pop(v),
-                title: Text(themeModeLabel(l10n, mode)),
+                title: Text(themeModeLabel(resolvedL10n, mode)),
                 secondary: Icon(themeModeIcon(mode)),
                 activeColor: scheme.primary,
               ),

@@ -2,17 +2,20 @@ import 'package:flutter/material.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../../../core/format/device_locale_defaults.dart';
+import '../../../data/services/cached_user_preferences.dart';
 import 'profile_notifier.dart';
 
 part 'preferences_providers.g.dart';
 
-/// Active locale derived from [ProfileNotifier]. Defaults to device language
-/// until the profile row resolves.
+/// Active locale derived from [ProfileNotifier], falling back to the local
+/// SharedPreferences cache during cold start before falling back to OS locale.
 @Riverpod(keepAlive: true)
 Locale localePref(Ref ref) {
   final profile = ref.watch(profileProvider);
+  final cached = ref.watch(cachedUserPreferencesProvider);
   final code =
       profile.value?.languagePref ??
+      cached?.languagePref ??
       DeviceLocaleDefaults.resolveLanguage(
         WidgetsBinding.instance.platformDispatcher.locales,
       );
@@ -27,7 +30,8 @@ ThemeMode themeModePref(Ref ref) {
   final preview = ref.watch(themePreviewProvider);
   if (preview != null) return preview;
   final profile = ref.watch(profileProvider);
-  final pref = profile.value?.themePref ?? 'system';
+  final cached = ref.watch(cachedUserPreferencesProvider);
+  final pref = profile.value?.themePref ?? cached?.themePref ?? 'system';
   return switch (pref) {
     'light' => ThemeMode.light,
     'dark' => ThemeMode.dark,
@@ -52,7 +56,9 @@ class ThemePreview extends _$ThemePreview {
 @Riverpod(keepAlive: true)
 String currencyPref(Ref ref) {
   final profile = ref.watch(profileProvider);
+  final cached = ref.watch(cachedUserPreferencesProvider);
   return profile.value?.defaultCurrency ??
+      cached?.defaultCurrency ??
       DeviceLocaleDefaults.resolveCurrency(
         WidgetsBinding.instance.platformDispatcher.locales,
       );
