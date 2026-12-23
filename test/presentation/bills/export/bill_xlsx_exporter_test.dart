@@ -80,6 +80,34 @@ void main() {
       expect(excel.tables.keys, hasLength(2));
     });
 
+    test('buildAsync() via compute() decodes identically to build()', () async {
+      const bank = TransferBankInfo(
+        bankName: 'BCA',
+        accountName: 'Ani',
+        accountNumber: '123456',
+      );
+      final exporter = BillXlsxExporter(_state(), l10n: l10n, bankInfo: bank);
+      final syncExcel = Excel.decodeBytes(exporter.build());
+      final asyncExcel = Excel.decodeBytes(await exporter.buildAsync());
+
+      expect(asyncExcel.tables.keys, equals(syncExcel.tables.keys));
+      for (final name in syncExcel.tables.keys) {
+        final sSheet = syncExcel.tables[name]!;
+        final aSheet = asyncExcel.tables[name]!;
+        expect(aSheet.maxRows, sSheet.maxRows);
+        expect(aSheet.maxColumns, sSheet.maxColumns);
+        for (var r = 0; r < sSheet.maxRows; r++) {
+          for (var c = 0; c < sSheet.maxColumns; c++) {
+            final idx = CellIndex.indexByColumnRow(columnIndex: c, rowIndex: r);
+            expect(
+              _unwrapped(aSheet.cell(idx).value),
+              equals(_unwrapped(sSheet.cell(idx).value)),
+            );
+          }
+        }
+      }
+    });
+
     test('numeric parity with CSV totals (raw doubles)', () {
       final state = _state();
       final bytes = BillXlsxExporter(state, l10n: l10n).build();

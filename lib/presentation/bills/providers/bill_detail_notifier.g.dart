@@ -63,7 +63,7 @@ final class BillDetailNotifierProvider
 }
 
 String _$billDetailNotifierHash() =>
-    r'020c3dcf8822d1a24955b4a70af71d2d10d8b318';
+    r'df3811992daed45fe2d52e73a746298cc86b628c';
 
 /// Loads the bill graph for the detail screen and exposes the settlement
 /// toggle. Strategy: optimistic UI update; on persist failure roll back to the

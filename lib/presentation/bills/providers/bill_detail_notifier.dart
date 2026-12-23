@@ -63,10 +63,19 @@ class BillDetailNotifier extends _$BillDetailNotifier {
   Future<BillDetailState> build(String billId) async {
     final repo = ref.watch(billRepositoryProvider);
 
-    final bill = _unwrap(await repo.getBill(billId));
-    final items = _unwrap(await repo.listItems(billId));
-    final participants = _unwrap(await repo.listParticipants(billId));
-    final assignments = _unwrap(await repo.listAssignments(billId));
+    // Fetch the 4 independent bill-graph tables concurrently to cut
+    // screen-open latency from 4 sequential RTTs to 1.
+    final (billRes, itemsRes, participantsRes, assignmentsRes) = await (
+      repo.getBill(billId),
+      repo.listItems(billId),
+      repo.listParticipants(billId),
+      repo.listAssignments(billId),
+    ).wait;
+
+    final bill = _unwrap(billRes);
+    final items = _unwrap(itemsRes);
+    final participants = _unwrap(participantsRes);
+    final assignments = _unwrap(assignmentsRes);
 
     return BillDetailState(
       bill: bill,

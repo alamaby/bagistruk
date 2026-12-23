@@ -72,6 +72,48 @@ void main() {
 
   group('SplitNotifier async safety', () {
     test(
+      'build() issues all 4 bill-graph queries concurrently before getBill completes',
+      () async {
+        final mockRepo = MockIBillRepository();
+        final billGate = Completer<Result<Bill>>();
+        var itemsCalled = false;
+        var participantsCalled = false;
+        var assignmentsCalled = false;
+
+        when(mockRepo.getBill(any)).thenAnswer((_) => billGate.future);
+        when(mockRepo.listItems(any)).thenAnswer((_) async {
+          itemsCalled = true;
+          return const Result.success([item1]);
+        });
+        when(mockRepo.listParticipants(any)).thenAnswer((_) async {
+          participantsCalled = true;
+          return const Result.success([participant1]);
+        });
+        when(mockRepo.listAssignments(any)).thenAnswer((_) async {
+          assignmentsCalled = true;
+          return const Result.success([]);
+        });
+
+        final container = ProviderContainer(
+          overrides: [billRepositoryProvider.overrideWithValue(mockRepo)],
+        );
+        addTearDown(container.dispose);
+        final sub = container.listen(splitFamily(billId), (_, _) {});
+        addTearDown(sub.close);
+
+        await Future<void>.delayed(Duration.zero);
+        expect(itemsCalled, isTrue);
+        expect(participantsCalled, isTrue);
+        expect(assignmentsCalled, isTrue);
+
+        billGate.complete(Result.success(bill));
+        final loaded = await container.read(splitFamily(billId).future);
+        expect(loaded.bill.id, billId);
+        expect(loaded.participants, hasLength(1));
+      },
+    );
+
+    test(
       'concurrent addParticipant and toggleAssignment preserves the assignment',
       () async {
         final mockRepo = createMockRepo();

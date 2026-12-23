@@ -205,7 +205,7 @@ class HistoryListNotifier extends _$HistoryListNotifier {
     final normalized = normalizeHistoryFilter(filter, availableCurrencies);
 
     final repo = ref.read(billRepositoryProvider);
-    final result = await repo.listHistoryBillsPage(
+    final pageFuture = repo.listHistoryBillsPage(
       createdAfter: createdAfter,
       limit: 25,
       sort: _sortValue(normalized.sort),
@@ -219,10 +219,33 @@ class HistoryListNotifier extends _$HistoryListNotifier {
       query: normalized.effectiveQuery,
       category: normalized.category,
     );
+    // Start summary concurrently with the first page so initial load and
+    // filter changes pay 1 RTT instead of 2 sequential round-trips.
+    final summaryFuture = !append
+        ? repo.getHistorySummary(
+            createdAfter: createdAfter,
+            query: filter.effectiveQuery,
+            category: filter.category,
+          )
+        : null;
 
-    if (!ref.mounted) return null;
-    if (result case ResultFailure(:final failure)) return failure;
-    if (requestId != null && requestId != _firstPageRequestId) return null;
+    final result = await pageFuture;
+
+    if (!ref.mounted) {
+      summaryFuture?.ignore();
+      return null;
+    }
+    if (result case ResultFailure(:final failure)) {
+      // Do not apply summary when the page load failed so `state.summary` and
+      // `_lastSummary` never diverge from the visible list; discard quietly
+      // to prevent unhandled async errors.
+      summaryFuture?.ignore();
+      return failure;
+    }
+    if (requestId != null && requestId != _firstPageRequestId) {
+      summaryFuture?.ignore();
+      return null;
+    }
 
     final data = (result as Success<HistoryBillPage>).data;
     final existingIds = append
@@ -238,9 +261,14 @@ class HistoryListNotifier extends _$HistoryListNotifier {
       hasMore: data.hasMore,
     );
 
-    if (!append) {
-      await _updateSummary(requestId: requestId);
+    if (summaryFuture != null) {
+      final summaryRes = await summaryFuture;
       if (!ref.mounted) return null;
+      if (requestId != null && requestId != _firstPageRequestId) return null;
+      if (summaryRes is Success<HistorySummary>) {
+        _lastSummary = summaryRes.data;
+        state = state.copyWith(summary: summaryRes.data);
+      }
     }
 
     return null;

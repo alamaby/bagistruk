@@ -1,3 +1,4 @@
+import 'package:bagistruk/core/format/app_format.dart';
 import 'package:bagistruk/core/format/currency_formatter.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -106,6 +107,34 @@ void main() {
       // id_ID uses '.' as thousand separator, so 'Rp 12.345' is correct.
       expect(formatted, contains('12'));
       expect(formatted, contains('345'));
+    });
+
+    test('caches instances per normalized currency code', () {
+      expect(
+        identical(CurrencyFormatter.of('IDR'), CurrencyFormatter.of('idr')),
+        isTrue,
+      );
+      expect(
+        identical(CurrencyFormatter.of('IDR'), CurrencyFormatter.of('USD')),
+        isFalse,
+      );
+    });
+  });
+
+  group('AppFormat caching', () {
+    test('returns cached instances per locale', () {
+      expect(
+        identical(AppFormat.longDate('en_US'), AppFormat.longDate('en_US')),
+        isTrue,
+      );
+      expect(
+        identical(AppFormat.shortDate('en_US'), AppFormat.shortDate('en_US')),
+        isTrue,
+      );
+      expect(
+        identical(AppFormat.currency('en_US'), AppFormat.currency('en_US')),
+        isTrue,
+      );
     });
   });
 }

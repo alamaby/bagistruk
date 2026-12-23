@@ -194,11 +194,19 @@ class _SplitBody extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final unassignedSubtotal = state.unassignedSubtotal;
+    // Pre-index item assignments once per build to avoid O(I * P * A) scanning
+    // inside ListView.builder.
+    final participantIdsByItem = <String, Set<String>>{};
+    for (final a in state.assignments) {
+      (participantIdsByItem[a.itemId] ??= <String>{}).add(a.participantId);
+    }
+
     return Column(
       children: [
         _Header(
           totalAmount: state.bill.totalAmount,
-          unassignedSubtotal: state.unassignedSubtotal,
+          unassignedSubtotal: unassignedSubtotal,
           currency: currency,
         ),
         if (state.participants.length >= 2 && state.items.isNotEmpty)
@@ -229,19 +237,14 @@ class _SplitBody extends ConsumerWidget {
                   itemCount: state.items.length,
                   itemBuilder: (context, i) {
                     final item = state.items[i];
+                    final assignedIds =
+                        participantIdsByItem[item.id] ?? const <String>{};
                     final assignees = state.participants
-                        .where(
-                          (p) => state.assignments.any(
-                            (a) =>
-                                a.itemId == item.id && a.participantId == p.id,
-                          ),
-                        )
+                        .where((p) => assignedIds.contains(p.id))
                         .toList(growable: false);
                     final isMine =
                         state.selectedParticipantId != null &&
-                        assignees.any(
-                          (p) => p.id == state.selectedParticipantId,
-                        );
+                        assignedIds.contains(state.selectedParticipantId);
                     return _ItemRow(
                       item: item,
                       assignees: assignees,
@@ -262,7 +265,7 @@ class _SplitBody extends ConsumerWidget {
         ),
         _SummaryButton(
           visible:
-              state.unassignedSubtotal <= 0.0001 &&
+              unassignedSubtotal <= 0.0001 &&
               state.participants.isNotEmpty &&
               state.items.isNotEmpty,
           onTap: () => SplitSummarySheet.show(context, state),

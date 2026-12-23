@@ -154,16 +154,18 @@ class SplitNotifier extends _$SplitNotifier {
   Future<SplitState> build(String billId) async {
     final repo = ref.watch(billRepositoryProvider);
 
-    final billRes = await repo.getBill(billId);
+    // Fetch the 4 independent bill-graph tables concurrently to cut
+    // screen-open latency from 4 sequential RTTs to 1.
+    final (billRes, itemsRes, partsRes, assignsRes) = await (
+      repo.getBill(billId),
+      repo.listItems(billId),
+      repo.listParticipants(billId),
+      repo.listAssignments(billId),
+    ).wait;
+
     final bill = _unwrap(billRes);
-
-    final itemsRes = await repo.listItems(billId);
     final items = _unwrap(itemsRes);
-
-    final partsRes = await repo.listParticipants(billId);
     final participants = _unwrap(partsRes);
-
-    final assignsRes = await repo.listAssignments(billId);
     final assignments = _unwrap(assignsRes);
 
     var effectiveParticipants = participants;

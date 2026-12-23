@@ -71,7 +71,7 @@ final class SplitNotifierProvider
   }
 }
 
-String _$splitNotifierHash() => r'768a8b210a72395318c588f915498deb36becea8';
+String _$splitNotifierHash() => r'2319ecc7b3030782d04787c3401ed7d2afa1633f';
 
 /// Stateful controller for the split screen. Loads the bill graph from the
 /// repository and lets the UI mutate participants/assignments live.

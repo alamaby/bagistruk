@@ -841,6 +841,76 @@ void main() {
       expect(fakeRepo.lastSummaryCategory, 'makan');
     });
   });
+
+  group('HistoryListNotifier parallel summary fetch', () {
+    test(
+      'starts getHistorySummary before listHistoryBillsPage completes on first page',
+      () async {
+        final pageGate = Completer<void>();
+        final localRepo = FakeBillRepository()
+          ..summary = const HistorySummary(
+            totalBillCount: 1,
+            availableCurrencies: ['IDR'],
+            outstanding: [],
+          )
+          ..gateFor = (_) => pageGate.future;
+        final localContainer = ProviderContainer(
+          overrides: [
+            billRepositoryProvider.overrideWithValue(localRepo),
+            ocrCreditStatusProvider.overrideWithValue(
+              const AsyncValue.data(_plusStatus),
+            ),
+            monthlySpendingInsightProvider.overrideWith(
+              (ref, query) async => null,
+            ),
+          ],
+        );
+        addTearDown(localContainer.dispose);
+
+        final sub = localContainer.listen(historyListProvider, (_, _) {});
+        addTearDown(sub.close);
+
+        await Future<void>.delayed(Duration.zero);
+        expect(localRepo.calls, hasLength(1));
+        expect(localRepo.summaryCalls, 1);
+
+        pageGate.complete();
+        await settleFirstPage();
+        expect(
+          localContainer.read(historyListProvider).summary?.totalBillCount,
+          1,
+        );
+      },
+    );
+
+    test(
+      'failed listHistoryBillsPage does not overwrite existing state.summary',
+      () async {
+        fakeRepo.summary = const HistorySummary(
+          totalBillCount: 5,
+          availableCurrencies: ['IDR'],
+          outstanding: [],
+        );
+        final sub = container.listen(historyListProvider, (_, _) {});
+        addTearDown(sub.close);
+        await settleFirstPage();
+        expect(container.read(historyListProvider).summary?.totalBillCount, 5);
+
+        fakeRepo.summary = const HistorySummary(
+          totalBillCount: 99,
+          availableCurrencies: ['USD'],
+          outstanding: [],
+        );
+        fakeRepo.failNextPage = true;
+        await container.read(historyListProvider.notifier).refresh();
+        await settleFirstPage();
+
+        final after = container.read(historyListProvider);
+        expect(after.summary?.totalBillCount, 5);
+        expect(after.summary?.availableCurrencies, ['IDR']);
+      },
+    );
+  });
 }
 
 HistoryCursor _cursorFor(String id, DateTime createdAt, String sortValue) =>

@@ -107,7 +107,7 @@ class BillDetailScreen extends ConsumerWidget {
   }
 }
 
-class _Body extends ConsumerWidget {
+class _Body extends ConsumerStatefulWidget {
   const _Body({
     required this.state,
     required this.billId,
@@ -118,7 +118,20 @@ class _Body extends ConsumerWidget {
   final String billId;
   final NumberFormat currency;
 
-  Future<void> _toggle(BuildContext context, WidgetRef ref, String pid) async {
+  @override
+  ConsumerState<_Body> createState() => _BodyState();
+}
+
+class _BodyState extends ConsumerState<_Body> {
+  // Prevents double-taps from launching concurrent heavy exports or duplicate
+  // share sheets.
+  bool _exporting = false;
+
+  BillDetailState get state => widget.state;
+  String get billId => widget.billId;
+  NumberFormat get currency => widget.currency;
+
+  Future<void> _toggle(BuildContext context, String pid) async {
     final err = await ref
         .read(billDetailFamily(billId).notifier)
         .toggleParticipantPaymentStatus(pid);
@@ -169,11 +182,10 @@ class _Body extends ConsumerWidget {
 
   Future<void> _shareParticipant(
     BuildContext context,
-    WidgetRef ref,
     Participant participant,
   ) async {
     final l10n = AppL10n.of(context);
-    final creditStatus = await ref.refresh(ocrCreditStatusProvider.future);
+    final creditStatus = await ref.read(ocrCreditStatusProvider.future);
     final isPlus = creditStatus?.isPlus ?? false;
     final bankInfo = isPlus
         ? await ref.read(transferBankInfoProvider.future)
@@ -196,7 +208,8 @@ class _Body extends ConsumerWidget {
     );
   }
 
-  Future<void> _exportCsv(BuildContext context, WidgetRef ref) async {
+  Future<void> _exportCsv(BuildContext context) async {
+    if (_exporting) return;
     final l10n = AppL10n.of(context);
     final isPlus = switch (ref.read(ocrCreditStatusProvider)) {
       AsyncData(:final value) => value?.isPlus ?? false,
@@ -207,10 +220,9 @@ class _Body extends ConsumerWidget {
       return;
     }
 
+    setState(() => _exporting = true);
     try {
-      final bankInfo = isPlus
-          ? await ref.read(transferBankInfoProvider.future)
-          : null;
+      final bankInfo = await ref.read(transferBankInfoProvider.future);
       if (!context.mounted) return;
       final csv = BillCsvExporter(
         state,
@@ -239,10 +251,13 @@ class _Body extends ConsumerWidget {
           context,
         ).showSnackBar(SnackBar(content: Text(l10n.exportFailed)));
       }
+    } finally {
+      if (mounted) setState(() => _exporting = false);
     }
   }
 
-  Future<void> _exportPdf(BuildContext context, WidgetRef ref) async {
+  Future<void> _exportPdf(BuildContext context) async {
+    if (_exporting) return;
     final l10n = AppL10n.of(context);
     final isPlus = switch (ref.read(ocrCreditStatusProvider)) {
       AsyncData(:final value) => value?.isPlus ?? false,
@@ -253,6 +268,7 @@ class _Body extends ConsumerWidget {
       return;
     }
 
+    setState(() => _exporting = true);
     try {
       final bankInfo = await ref.read(transferBankInfoProvider.future);
       if (!context.mounted) return;
@@ -264,7 +280,7 @@ class _Body extends ConsumerWidget {
         ),
         l10n: l10n,
         bankInfo: bankInfo,
-      ).build();
+      ).buildAsync();
       final filename = ExportFilenames.unique(
         state.bill.title,
         state.bill.id,
@@ -282,10 +298,13 @@ class _Body extends ConsumerWidget {
           context,
         ).showSnackBar(SnackBar(content: Text(l10n.exportFailed)));
       }
+    } finally {
+      if (mounted) setState(() => _exporting = false);
     }
   }
 
-  Future<void> _exportXlsx(BuildContext context, WidgetRef ref) async {
+  Future<void> _exportXlsx(BuildContext context) async {
+    if (_exporting) return;
     final l10n = AppL10n.of(context);
     final isPlus = switch (ref.read(ocrCreditStatusProvider)) {
       AsyncData(:final value) => value?.isPlus ?? false,
@@ -296,16 +315,15 @@ class _Body extends ConsumerWidget {
       return;
     }
 
+    setState(() => _exporting = true);
     try {
-      final bankInfo = isPlus
-          ? await ref.read(transferBankInfoProvider.future)
-          : null;
+      final bankInfo = await ref.read(transferBankInfoProvider.future);
       if (!context.mounted) return;
-      final bytes = BillXlsxExporter(
+      final bytes = await BillXlsxExporter(
         state,
         l10n: l10n,
         bankInfo: bankInfo,
-      ).build();
+      ).buildAsync();
       final filename = ExportFilenames.unique(
         state.bill.title,
         state.bill.id,
@@ -314,7 +332,7 @@ class _Body extends ConsumerWidget {
       await Share.shareXFiles(
         [
           XFile.fromData(
-            Uint8List.fromList(bytes),
+            bytes,
             mimeType:
                 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
           ),
@@ -330,11 +348,13 @@ class _Body extends ConsumerWidget {
           context,
         ).showSnackBar(SnackBar(content: Text(l10n.exportFailed)));
       }
+    } finally {
+      if (mounted) setState(() => _exporting = false);
     }
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final totals = state.calculateTotals();
     final byId = {for (final t in totals) t.participantId: t};
     final isPlus = switch (ref.watch(ocrCreditStatusProvider)) {
@@ -359,9 +379,9 @@ class _Body extends ConsumerWidget {
         SizedBox(height: 12.h),
         _ExportActions(
           isPlus: isPlus,
-          onExportPdf: () => _exportPdf(context, ref),
-          onExportCsv: () => _exportCsv(context, ref),
-          onExportXlsx: () => _exportXlsx(context, ref),
+          onExportPdf: () => _exportPdf(context),
+          onExportCsv: () => _exportCsv(context),
+          onExportXlsx: () => _exportXlsx(context),
           l10n: l10n,
         ),
         SizedBox(height: 12.h),
@@ -392,8 +412,8 @@ class _Body extends ConsumerWidget {
                 participant: p,
                 total: byId[p.id],
                 currency: currency,
-                onChanged: () => _toggle(context, ref, p.id),
-                onShare: () => _shareParticipant(context, ref, p),
+                onChanged: () => _toggle(context, p.id),
+                onShare: () => _shareParticipant(context, p),
               ),
             ),
       ],

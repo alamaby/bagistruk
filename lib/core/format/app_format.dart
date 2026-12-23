@@ -15,15 +15,35 @@ class AppFormat {
         : '${locale.languageCode}_$country';
   }
 
-  static NumberFormat currency([String? localeName]) => NumberFormat.currency(
-    locale: localeName ?? locale,
-    symbol: 'Rp ',
-    decimalDigits: 0,
-  );
+  // Cached read-only formatters keyed by resolved locale; callers must never
+  // mutate properties on returned instances.
+  static final Map<String, NumberFormat> _currencyCache =
+      <String, NumberFormat>{};
+  static final Map<String, DateFormat> _longDateCache = <String, DateFormat>{};
+  static final Map<String, DateFormat> _shortDateCache = <String, DateFormat>{};
 
-  static DateFormat longDate([String? localeName]) =>
-      DateFormat.yMMMMd(localeName ?? locale);
+  static NumberFormat currency([String? localeName]) {
+    final key = localeName ?? locale;
+    return _currencyCache.putIfAbsent(
+      key,
+      () => NumberFormat.currency(
+        locale: key,
+        symbol: 'Rp ',
+        decimalDigits: 0,
+      ),
+    );
+  }
 
-  static DateFormat shortDate([String? localeName]) =>
-      DateFormat('dd/MM/yyyy', localeName ?? locale);
+  static DateFormat longDate([String? localeName]) {
+    final key = localeName ?? locale;
+    return _longDateCache.putIfAbsent(key, () => DateFormat.yMMMMd(key));
+  }
+
+  static DateFormat shortDate([String? localeName]) {
+    final key = localeName ?? locale;
+    return _shortDateCache.putIfAbsent(
+      key,
+      () => DateFormat('dd/MM/yyyy', key),
+    );
+  }
 }

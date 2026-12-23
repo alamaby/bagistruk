@@ -203,12 +203,20 @@ class CurrencyFormatter {
     );
   }
 
+  // Cached read-only formatters keyed by normalized ISO code; callers must
+  // never mutate properties (such as minimumFractionDigits) on returned instances.
+  static final Map<String, NumberFormat> _formatCache =
+      <String, NumberFormat>{};
+
   static NumberFormat of(String code) {
     final definition = definitionOf(code);
-    return NumberFormat.currency(
-      locale: definition.locale,
-      symbol: definition.symbol,
-      decimalDigits: definition.decimalDigits,
+    return _formatCache.putIfAbsent(
+      definition.code,
+      () => NumberFormat.currency(
+        locale: definition.locale,
+        symbol: definition.symbol,
+        decimalDigits: definition.decimalDigits,
+      ),
     );
   }
 
