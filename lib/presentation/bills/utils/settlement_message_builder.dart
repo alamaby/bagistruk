@@ -5,11 +5,23 @@ import '../../../domain/entities/transfer_bank_info.dart';
 import '../../../l10n/generated/app_l10n.dart';
 import '../providers/split_notifier.dart';
 
-enum SettlementMessageTemplate { basic, compactPlus, detailedPlus, allPlus }
+// Recipients see `basic` and `allParticipants` messages, so both are free to
+// keep shared bills useful and promote organic discovery. `compactPlus` and
+// `detailedPlus` only add formatting convenience for the bill owner and stay
+// Plus-only.
+enum SettlementMessageTemplate {
+  basic,
+  compactPlus,
+  detailedPlus,
+  allParticipants,
+}
 
 class SettlementMessageBuilder {
+  // Referrer tag lets Play Console attribute installs coming from settlement
+  // messages shared by users.
   static const _playStoreUrl =
-      'https://play.google.com/store/apps/details?id=com.alamaby.bagistruk';
+      'https://play.google.com/store/apps/details?id=com.alamaby.bagistruk'
+      '&referrer=utm_source%3Dbagistruk_app%26utm_medium%3Dsettlement_message';
 
   const SettlementMessageBuilder({
     required this.state,
@@ -28,7 +40,7 @@ class SettlementMessageBuilder {
     String? participantId,
     bool includeWhatsappLink = true,
   }) {
-    if (template == SettlementMessageTemplate.allPlus) {
+    if (template == SettlementMessageTemplate.allParticipants) {
       return _buildAllParticipants();
     }
 
@@ -63,7 +75,7 @@ class SettlementMessageBuilder {
         total: total,
         waLink: waLink,
       ),
-      SettlementMessageTemplate.allPlus => _buildAllParticipants(),
+      SettlementMessageTemplate.allParticipants => _buildAllParticipants(),
     };
   }
 

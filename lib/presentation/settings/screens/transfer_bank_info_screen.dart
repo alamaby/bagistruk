@@ -7,8 +7,6 @@ import '../../../core/error/result.dart';
 import '../../../data/providers.dart';
 import '../../../domain/entities/transfer_bank_info.dart';
 import '../../../l10n/generated/app_l10n.dart';
-import '../../credits/providers/ocr_credit_status_provider.dart';
-import '../../shared/widgets/plus_info_icon.dart';
 import '../providers/transfer_bank_info_provider.dart';
 
 class TransferBankInfoScreen extends ConsumerStatefulWidget {
@@ -40,12 +38,9 @@ class _TransferBankInfoScreenState
   Widget build(BuildContext context) {
     final l10n = AppL10n.of(context);
     final bankAsync = ref.watch(transferBankInfoProvider);
-    final creditStatus = switch (ref.watch(ocrCreditStatusProvider)) {
-      AsyncData(:final value) => value,
-      _ => null,
-    };
-    final isPlus = creditStatus?.isPlus ?? false;
 
+    // Bank transfer settings are open to all signed-in accounts (Free & Plus)
+    // so settlement messages shared with recipients can include payment details.
     return Scaffold(
       appBar: AppBar(title: Text(l10n.transferBankScreenTitle)),
       body: SafeArea(
@@ -63,10 +58,6 @@ class _TransferBankInfoScreenState
             return ListView(
               padding: EdgeInsets.fromLTRB(16.w, 12.h, 16.w, 24.h),
               children: [
-                if (!isPlus) ...[
-                  _LockedPlusCard(l10n: l10n),
-                  SizedBox(height: 12.h),
-                ],
                 Form(
                   key: _formKey,
                   child: Column(
@@ -74,7 +65,7 @@ class _TransferBankInfoScreenState
                     children: [
                       TextFormField(
                         controller: _bankName,
-                        enabled: isPlus && !_saving,
+                        enabled: !_saving,
                         textInputAction: TextInputAction.next,
                         decoration: InputDecoration(
                           labelText: l10n.transferBankNameLabel,
@@ -88,7 +79,7 @@ class _TransferBankInfoScreenState
                       SizedBox(height: 12.h),
                       TextFormField(
                         controller: _accountName,
-                        enabled: isPlus && !_saving,
+                        enabled: !_saving,
                         textInputAction: TextInputAction.next,
                         decoration: InputDecoration(
                           labelText: l10n.transferAccountNameLabel,
@@ -102,7 +93,7 @@ class _TransferBankInfoScreenState
                       SizedBox(height: 12.h),
                       TextFormField(
                         controller: _accountNumber,
-                        enabled: isPlus && !_saving,
+                        enabled: !_saving,
                         keyboardType: TextInputType.number,
                         inputFormatters: [
                           FilteringTextInputFormatter.digitsOnly,
@@ -117,7 +108,7 @@ class _TransferBankInfoScreenState
                           l10n.transferBankRequired,
                         ),
                         onFieldSubmitted: (_) {
-                          if (isPlus) _save();
+                          if (!_saving) _save();
                         },
                       ),
                       SizedBox(height: 8.h),
@@ -129,7 +120,7 @@ class _TransferBankInfoScreenState
                       ),
                       SizedBox(height: 20.h),
                       FilledButton.icon(
-                        onPressed: isPlus && !_saving ? _save : null,
+                        onPressed: !_saving ? _save : null,
                         icon: _saving
                             ? SizedBox.square(
                                 dimension: 18.r,
@@ -142,7 +133,7 @@ class _TransferBankInfoScreenState
                       ),
                       SizedBox(height: 8.h),
                       OutlinedButton.icon(
-                        onPressed: isPlus && !_saving ? _clear : null,
+                        onPressed: !_saving ? _clear : null,
                         icon: const Icon(Icons.delete_outline),
                         label: Text(l10n.transferBankClear),
                       ),
@@ -211,44 +202,6 @@ class _TransferBankInfoScreenState
     _accountName.clear();
     _accountNumber.clear();
     await _save();
-  }
-}
-
-class _LockedPlusCard extends StatelessWidget {
-  const _LockedPlusCard({required this.l10n});
-
-  final AppL10n l10n;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Container(
-      padding: EdgeInsets.all(14.w),
-      decoration: BoxDecoration(
-        color: scheme.primaryContainer,
-        borderRadius: BorderRadius.circular(12.r),
-      ),
-      child: Row(
-        children: [
-          Icon(
-            Icons.workspace_premium_outlined,
-            color: scheme.onPrimaryContainer,
-          ),
-          SizedBox(width: 12.w),
-          Expanded(
-            child: Text(
-              l10n.plusOnlyShort,
-              style: TextStyle(color: scheme.onPrimaryContainer),
-            ),
-          ),
-          PlusInfoIcon(
-            title: l10n.transferBankSettingsTitle,
-            message: l10n.transferBankPlusOnly,
-            iconColor: scheme.onPrimaryContainer,
-          ),
-        ],
-      ),
-    );
   }
 }
 

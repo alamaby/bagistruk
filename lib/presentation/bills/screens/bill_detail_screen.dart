@@ -17,6 +17,7 @@ import '../../../core/router/routes.dart';
 import '../../../core/utils/app_logger.dart';
 import '../../../domain/entities/auth_snapshot.dart';
 import '../../../domain/entities/participant.dart';
+import '../../../domain/entities/transfer_bank_info.dart';
 import '../../../l10n/generated/app_l10n.dart';
 import '../../auth/providers/auth_providers.dart';
 import '../../credits/providers/ocr_credit_status_provider.dart';
@@ -182,11 +183,25 @@ class _BodyState extends ConsumerState<_Body> {
     Participant participant,
   ) async {
     final l10n = AppL10n.of(context);
-    final creditStatus = await ref.read(ocrCreditStatusProvider.future);
-    final isPlus = creditStatus?.isPlus ?? false;
-    final bankInfo = isPlus
-        ? await ref.read(transferBankInfoProvider.future)
-        : null;
+    // Bank transfer info is included for all signed-in users (Free & Plus) so
+    // shared settlement messages remain useful to recipients. Degrade
+    // gracefully when fetching fails because far more users hit this path now.
+    TransferBankInfo? bankInfo;
+    try {
+      // Riverpod keeps `.future` pending while it auto-retries a failed fetch
+      // (~38s in total), so cap the wait: sending the bill matters more than
+      // attaching the account.
+      bankInfo = await ref
+          .read(transferBankInfoProvider.future)
+          .timeout(const Duration(seconds: 3));
+    } catch (e, st) {
+      AppLogger.warn(
+        'BillDetailScreen._shareParticipant bankInfo failed',
+        e,
+        st,
+      );
+    }
+    if (!context.mounted) return;
     final splitState = SplitState(
       bill: state.bill,
       items: state.items,
