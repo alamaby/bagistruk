@@ -49,12 +49,13 @@ class SplitSummarySheet extends ConsumerWidget {
       _ => null,
     };
     final isPlus = creditStatus?.isPlus ?? false;
-    final bankInfo = isPlus
-        ? switch (ref.watch(transferBankInfoProvider)) {
-            AsyncData(:final value) => value,
-            _ => null,
-          }
-        : null;
+    // Bank transfer info is read for all signed-in users (Free & Plus) so
+    // recipients get complete payment details in shared messages. Anonymous
+    // users safely resolve to null inside transferBankInfoProvider.
+    final bankInfo = switch (ref.watch(transferBankInfoProvider)) {
+      AsyncData(:final value) => value,
+      _ => null,
+    };
 
     return DraggableScrollableSheet(
       expand: false,
@@ -127,7 +128,7 @@ class _ParticipantSummaryCard extends StatelessWidget {
 
   Future<void> _shareSystem(BuildContext context) async {
     final template = await _chooseTemplate(context, l10n.splitSummaryShare);
-    if (template == null) return;
+    if (template == null || !context.mounted) return;
     await launchSettlementShare(
       context: context,
       participant: participant,
@@ -163,8 +164,9 @@ class _ParticipantSummaryCard extends StatelessWidget {
     BuildContext context,
     String title,
   ) async {
-    if (!isPlus) return SettlementMessageTemplate.basic;
-
+    // Recipients see Basic and All-participants recap messages, so both are
+    // available to everyone. Compact and Detailed formats only benefit the
+    // bill owner and remain Plus-only.
     return showModalBottomSheet<SettlementMessageTemplate>(
       context: context,
       showDragHandle: true,
@@ -192,26 +194,30 @@ class _ParticipantSummaryCard extends StatelessWidget {
                   Navigator.of(ctx).pop(SettlementMessageTemplate.basic),
             ),
             _TemplateTile(
-              icon: Icons.short_text,
-              title: l10n.settlementTemplateCompact,
-              isPlus: true,
-              onTap: () =>
-                  Navigator.of(ctx).pop(SettlementMessageTemplate.compactPlus),
-            ),
-            _TemplateTile(
-              icon: Icons.format_list_bulleted,
-              title: l10n.settlementTemplateDetailed,
-              isPlus: true,
-              onTap: () =>
-                  Navigator.of(ctx).pop(SettlementMessageTemplate.detailedPlus),
-            ),
-            _TemplateTile(
               icon: Icons.groups_outlined,
               title: l10n.settlementTemplateAll,
-              isPlus: true,
-              onTap: () =>
-                  Navigator.of(ctx).pop(SettlementMessageTemplate.allPlus),
+              onTap: () => Navigator.of(
+                ctx,
+              ).pop(SettlementMessageTemplate.allParticipants),
             ),
+            if (isPlus) ...[
+              _TemplateTile(
+                icon: Icons.short_text,
+                title: l10n.settlementTemplateCompact,
+                isPlus: true,
+                onTap: () => Navigator.of(
+                  ctx,
+                ).pop(SettlementMessageTemplate.compactPlus),
+              ),
+              _TemplateTile(
+                icon: Icons.format_list_bulleted,
+                title: l10n.settlementTemplateDetailed,
+                isPlus: true,
+                onTap: () => Navigator.of(
+                  ctx,
+                ).pop(SettlementMessageTemplate.detailedPlus),
+              ),
+            ],
             SizedBox(height: 8.h),
           ],
         ),
