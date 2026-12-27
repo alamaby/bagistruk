@@ -121,7 +121,7 @@ Untuk settlement:
 2. Setelah partisipan membayar, aktifkan switch di baris partisipan tersebut.
 3. Jika semua partisipan sudah ditandai membayar, bill otomatis berubah menjadi **Lunas**.
 
-Pengguna Plus dapat menyimpan info bank transfer di Settings. Jika info bank terisi, info tersebut dapat ikut muncul di pesan settlement yang dibagikan.
+Semua akun terdaftar (Free dan Plus) dapat menyimpan info bank transfer di Settings. Jika info bank terisi, info tersebut dapat ikut muncul di pesan settlement yang dibagikan.
 
 Pengguna Plus juga bisa export bill sebagai PDF atau CSV dari layar detail tagihan.
 
@@ -174,7 +174,7 @@ Pengaturan yang tersedia:
 - **Theme**: memilih light, dark, atau mengikuti sistem.
 - **Change name**: mengubah nama tampilan untuk akun terdaftar.
 - **Reset password**: mengirim instruksi reset password untuk akun email.
-- **Transfer bank info**: menyimpan rekening untuk pesan settlement, khusus Plus.
+- **Transfer bank info**: menyimpan rekening untuk pesan settlement, tersedia untuk semua akun terdaftar.
 - **Bill terhapus**: melihat dan memulihkan bill terhapus, khusus Plus.
 - **Delete Account**: menghapus akun dan data aplikasi terkait.
 - **About**: melihat informasi aplikasi, Privacy Policy, dan Terms of Service.
@@ -197,7 +197,7 @@ Perbedaan akses utama:
 | Per-bill currency saat review | Tidak | Tidak | Ya |
 | Monthly insight | Tidak | Preview terkunci | Ya |
 | Export PDF/CSV | Tidak | Tidak | Ya |
-| Info bank di pesan settlement | Tidak | Tidak | Ya |
+| Info bank di pesan settlement | Tidak | Ya | Ya |
 | Restore bill terhapus | Tidak | Tidak | Ya, selama 30 hari |
 | Paket top-up credit | Perlu daftar akun | Ya, jika tersedia | Ya, jika tersedia |
 

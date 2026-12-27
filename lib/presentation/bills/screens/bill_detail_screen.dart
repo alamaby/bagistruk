@@ -17,7 +17,6 @@ import '../../../core/router/routes.dart';
 import '../../../core/utils/app_logger.dart';
 import '../../../domain/entities/auth_snapshot.dart';
 import '../../../domain/entities/participant.dart';
-import '../../../domain/entities/transfer_bank_info.dart';
 import '../../../l10n/generated/app_l10n.dart';
 import '../../auth/providers/auth_providers.dart';
 import '../../credits/providers/ocr_credit_status_provider.dart';
@@ -130,6 +129,9 @@ class _BodyState extends ConsumerState<_Body> {
   // Prevents double-taps from launching concurrent heavy exports or duplicate
   // share sheets.
   bool _exporting = false;
+  // Prevents double-taps from triggering concurrent bank fetches or duplicate
+  // share sheets while sharing a participant's settlement message.
+  bool _sharing = false;
 
   BillDetailState get state => widget.state;
   String get billId => widget.billId;
@@ -182,42 +184,35 @@ class _BodyState extends ConsumerState<_Body> {
     BuildContext context,
     Participant participant,
   ) async {
+    if (_sharing) return;
     final l10n = AppL10n.of(context);
-    // Bank transfer info is included for all signed-in users (Free & Plus) so
-    // shared settlement messages remain useful to recipients. Degrade
-    // gracefully when fetching fails because far more users hit this path now.
-    TransferBankInfo? bankInfo;
+    setState(() => _sharing = true);
     try {
-      // Riverpod keeps `.future` pending while it auto-retries a failed fetch
-      // (~38s in total), so cap the wait: sending the bill matters more than
-      // attaching the account.
-      bankInfo = await ref
-          .read(transferBankInfoProvider.future)
-          .timeout(const Duration(seconds: 3));
-    } catch (e, st) {
-      AppLogger.warn(
-        'BillDetailScreen._shareParticipant bankInfo failed',
-        e,
-        st,
+      // Bank transfer info is included for all signed-in users (Free & Plus)
+      // so shared settlement messages remain useful to recipients. Degrade
+      // gracefully when fetching fails or times out because sending the bill
+      // matters more than attaching the account.
+      final bankInfo = await readTransferBankInfoForShare(ref);
+      if (!context.mounted) return;
+      final splitState = SplitState(
+        bill: state.bill,
+        items: state.items,
+        participants: state.participants,
+        assignments: state.assignments,
       );
+      await launchSettlementShare(
+        context: context,
+        participant: participant,
+        state: splitState,
+        currency: currency,
+        l10n: l10n,
+        template: SettlementMessageTemplate.basic,
+        subject: '${l10n.settlementMessageBillPrefix} ${state.bill.title}',
+        bankInfo: bankInfo,
+      );
+    } finally {
+      if (mounted) setState(() => _sharing = false);
     }
-    if (!context.mounted) return;
-    final splitState = SplitState(
-      bill: state.bill,
-      items: state.items,
-      participants: state.participants,
-      assignments: state.assignments,
-    );
-    await launchSettlementShare(
-      context: context,
-      participant: participant,
-      state: splitState,
-      currency: currency,
-      l10n: l10n,
-      template: SettlementMessageTemplate.basic,
-      subject: '${l10n.settlementMessageBillPrefix} ${state.bill.title}',
-      bankInfo: bankInfo,
-    );
   }
 
   Future<void> _exportCsv(BuildContext context) async {
@@ -425,7 +420,7 @@ class _BodyState extends ConsumerState<_Body> {
                 total: byId[p.id],
                 currency: currency,
                 onChanged: () => _toggle(context, p.id),
-                onShare: () => _shareParticipant(context, p),
+                onShare: _sharing ? null : () => _shareParticipant(context, p),
               ),
             ),
       ],
@@ -720,7 +715,7 @@ class _ParticipantTile extends StatelessWidget {
   final ParticipantTotal? total;
   final NumberFormat currency;
   final VoidCallback onChanged;
-  final VoidCallback onShare;
+  final VoidCallback? onShare;
 
   @override
   Widget build(BuildContext context) {

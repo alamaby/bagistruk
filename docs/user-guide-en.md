@@ -121,7 +121,7 @@ To settle a bill:
 2. Once a participant has paid, turn on the switch in that participant row.
 3. When all participants are marked as paid, the bill automatically becomes **Lunas**.
 
-Plus users can save transfer bank information in Settings. If bank information is filled in, it can be included in the shared settlement message.
+All registered accounts (Free and Plus) can save transfer bank information in Settings. If bank information is filled in, it can be included in the shared settlement message.
 
 Plus users can also export a bill as PDF or CSV from the bill detail screen.
 
@@ -174,7 +174,7 @@ Available settings:
 - **Theme**: choose light, dark, or system theme.
 - **Change name**: change the display name for registered accounts.
 - **Reset password**: send password reset instructions for email accounts.
-- **Transfer bank info**: save bank account details for settlement messages, Plus only.
+- **Transfer bank info**: save bank account details for settlement messages, available for all registered accounts.
 - **Bill terhapus**: view and restore deleted bills, Plus only.
 - **Delete Account**: delete your account and related app data.
 - **About**: view app information, Privacy Policy, and Terms of Service.
@@ -197,7 +197,7 @@ Main access differences:
 | Per-bill currency during review | No | No | Yes |
 | Monthly insight | No | Locked preview | Yes |
 | PDF/CSV export | No | No | Yes |
-| Bank info in settlement message | No | No | Yes |
+| Bank info in settlement message | No | Yes | Yes |
 | Restore deleted bills | No | No | Yes, within 30 days |
 | Top-up credit packs | Requires account registration | Yes, if available | Yes, if available |
 

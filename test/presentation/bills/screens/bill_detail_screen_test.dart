@@ -8,6 +8,7 @@ import 'package:bagistruk/domain/entities/item.dart';
 import 'package:bagistruk/domain/entities/ocr_credit_status.dart';
 import 'package:bagistruk/domain/entities/participant.dart';
 import 'package:bagistruk/domain/entities/shared_bill.dart' as shared_bill;
+import 'package:bagistruk/domain/entities/transfer_bank_info.dart';
 import 'package:bagistruk/presentation/bills/providers/bill_detail_notifier.dart'
     show
         BillDetailActionError,
@@ -19,7 +20,9 @@ import 'package:bagistruk/presentation/bills/providers/bill_share_link_notifier.
     show BillShareLink, BillShareState, billShareLinkFamily, shareQuotaProvider;
 import 'package:bagistruk/presentation/bills/screens/bill_detail_screen.dart';
 import 'package:bagistruk/presentation/credits/providers/ocr_credit_status_provider.dart';
+import 'package:bagistruk/presentation/settings/providers/transfer_bank_info_provider.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -146,6 +149,7 @@ class _NoopReminderService extends Fake implements SettlementReminderService {
 Future<void> _pumpDetail(
   WidgetTester tester, {
   required BillDetailNotifier Function() createDetailNotifier,
+  Future<TransferBankInfo?> Function()? loadBankInfo,
 }) async {
   await setTestViewport(tester);
   // Ahem test font renders `billDetailPaidProgress` 15px wider than 326px
@@ -159,6 +163,9 @@ Future<void> _pumpDetail(
       overrides: [
         billDetailFamily.overrideWith(createDetailNotifier),
         ocrCreditStatusProvider.overrideWithValue(const AsyncData(_freeStatus)),
+        transferBankInfoProvider.overrideWith(
+          (ref) => loadBankInfo != null ? loadBankInfo() : Future.value(null),
+        ),
         billShareLinkFamily.overrideWith(_FakeBillShareLink.new),
         shareQuotaProvider.overrideWithValue(const AsyncData(_freeQuotaEmpty)),
         settlementReminderServiceProvider.overrideWith(
@@ -178,64 +185,69 @@ Future<void> _pumpDetail(
 void main() {
   final idr = CurrencyFormatter.of('IDR');
 
-  testWidgets('renders title, grand total, status badge, paid progress, and participant rows', (
-    tester,
-  ) async {
-    await _pumpDetail(
-      tester,
-      createDetailNotifier: () => _FakeBillDetail(_detailState()),
-    );
+  testWidgets(
+    'renders title, grand total, status badge, paid progress, and participant rows',
+    (tester) async {
+      await _pumpDetail(
+        tester,
+        createDetailNotifier: () => _FakeBillDetail(_detailState()),
+      );
 
-    expect(find.text('Office Lunch'), findsOneWidget);
-    expect(find.text(idr.format(100000)), findsOneWidget);
-    expect(find.text('Unpaid'), findsOneWidget);
-    expect(find.text('1/2 participants have paid'), findsOneWidget);
-    expect(find.text('Export'), findsOneWidget);
-    expect(find.text('Alice'), findsOneWidget);
-    expect(find.text(idr.format(60000)), findsOneWidget);
-    expect(find.text('Bob'), findsOneWidget);
-    expect(find.text(idr.format(40000)), findsOneWidget);
-    expect(find.byType(Switch), findsNWidgets(2));
-  });
+      expect(find.text('Office Lunch'), findsOneWidget);
+      expect(find.text(idr.format(100000)), findsOneWidget);
+      expect(find.text('Unpaid'), findsOneWidget);
+      expect(find.text('1/2 participants have paid'), findsOneWidget);
+      expect(find.text('Export'), findsOneWidget);
+      expect(find.text('Alice'), findsOneWidget);
+      expect(find.text(idr.format(60000)), findsOneWidget);
+      expect(find.text('Bob'), findsOneWidget);
+      expect(find.text(idr.format(40000)), findsOneWidget);
+      expect(find.byType(Switch), findsNWidgets(2));
+    },
+  );
 
-  testWidgets('tapping participant toggle calls notifier and updates settled state', (
-    tester,
-  ) async {
-    final fake = _FakeBillDetail(_detailState(alicePaid: false, bobPaid: true));
-    await _pumpDetail(tester, createDetailNotifier: () => fake);
+  testWidgets(
+    'tapping participant toggle calls notifier and updates settled state',
+    (tester) async {
+      final fake = _FakeBillDetail(
+        _detailState(alicePaid: false, bobPaid: true),
+      );
+      await _pumpDetail(tester, createDetailNotifier: () => fake);
 
-    final aliceSwitch = find.byType(Switch).first;
-    await tester.ensureVisible(aliceSwitch);
-    await tester.tap(aliceSwitch);
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 300));
+      final aliceSwitch = find.byType(Switch).first;
+      await tester.ensureVisible(aliceSwitch);
+      await tester.tap(aliceSwitch);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
 
-    expect(fake.toggledParticipantIds, ['p1']);
-    expect(find.text('Paid'), findsOneWidget);
-    expect(find.text('2/2 participants have paid'), findsOneWidget);
-  });
+      expect(fake.toggledParticipantIds, ['p1']);
+      expect(find.text('Paid'), findsOneWidget);
+      expect(find.text('2/2 participants have paid'), findsOneWidget);
+    },
+  );
 
-  testWidgets('shows error snackbar when toggleParticipantPaymentStatus returns error', (
-    tester,
-  ) async {
-    final fake = _FakeBillDetail(
-      _detailState(),
-      toggleError: const BillDetailActionError(
-        BillDetailActionErrorKind.saveStatusFailed,
-        'offline',
-      ),
-    );
-    await _pumpDetail(tester, createDetailNotifier: () => fake);
+  testWidgets(
+    'shows error snackbar when toggleParticipantPaymentStatus returns error',
+    (tester) async {
+      final fake = _FakeBillDetail(
+        _detailState(),
+        toggleError: const BillDetailActionError(
+          BillDetailActionErrorKind.saveStatusFailed,
+          'offline',
+        ),
+      );
+      await _pumpDetail(tester, createDetailNotifier: () => fake);
 
-    final aliceSwitch = find.byType(Switch).first;
-    await tester.ensureVisible(aliceSwitch);
-    await tester.tap(aliceSwitch);
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 300));
+      final aliceSwitch = find.byType(Switch).first;
+      await tester.ensureVisible(aliceSwitch);
+      await tester.tap(aliceSwitch);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
 
-    expect(fake.toggledParticipantIds, ['p1']);
-    expect(find.text('Could not save status: offline'), findsOneWidget);
-  });
+      expect(fake.toggledParticipantIds, ['p1']);
+      expect(find.text('Could not save status: offline'), findsOneWidget);
+    },
+  );
 
   testWidgets('overflow menu exposes Rename, Duplicate, and Save as template', (
     tester,
@@ -254,30 +266,81 @@ void main() {
   });
 
   testWidgets('loading state renders LoadingView', (tester) async {
-    await _pumpDetail(
-      tester,
-      createDetailNotifier: _FakeLoadingBillDetail.new,
-    );
+    await _pumpDetail(tester, createDetailNotifier: _FakeLoadingBillDetail.new);
 
     expect(find.text('Loading details…'), findsOneWidget);
     expect(find.byType(CircularProgressIndicator), findsOneWidget);
   });
 
-  testWidgets('error state renders retry button that invalidates billDetailFamily', (
+  testWidgets(
+    'error state renders retry button that invalidates billDetailFamily',
+    (tester) async {
+      final fake = _FakeFlakyBillDetail();
+      await _pumpDetail(tester, createDetailNotifier: () => fake);
+
+      expect(find.textContaining('network failed'), findsOneWidget);
+      expect(find.text('Retry'), findsOneWidget);
+      final callsBeforeRetry = fake.buildCalls;
+
+      fake.shouldFail = false;
+      await tester.tap(find.text('Retry'));
+      await tester.pumpAndSettle();
+
+      expect(fake.buildCalls, greaterThan(callsBeforeRetry));
+      expect(find.text('Office Lunch'), findsOneWidget);
+    },
+  );
+
+  testWidgets('rapid double-tap on share button triggers only one share', (
     tester,
   ) async {
-    final fake = _FakeFlakyBillDetail();
-    await _pumpDetail(tester, createDetailNotifier: () => fake);
+    const shareChannel = MethodChannel('dev.fluttercommunity.plus/share');
+    final shareCalls = <MethodCall>[];
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      shareChannel,
+      (call) async {
+        shareCalls.add(call);
+        return 'ok';
+      },
+    );
+    addTearDown(() {
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        shareChannel,
+        null,
+      );
+    });
 
-    expect(find.textContaining('network failed'), findsOneWidget);
-    expect(find.text('Retry'), findsOneWidget);
-    final callsBeforeRetry = fake.buildCalls;
+    final bankCompleter = Completer<TransferBankInfo?>();
+    await _pumpDetail(
+      tester,
+      createDetailNotifier: () => _FakeBillDetail(_detailState()),
+      loadBankInfo: () => bankCompleter.future,
+    );
 
-    fake.shouldFail = false;
-    await tester.tap(find.text('Retry'));
+    final shareButtonFinder = find
+        .ancestor(
+          of: find.byIcon(Icons.share_outlined).first,
+          matching: find.byType(IconButton),
+        )
+        .first;
+    final aliceSwitchFinder = find.byType(Switch).first;
+
+    await tester.ensureVisible(shareButtonFinder);
+    await tester.tap(shareButtonFinder);
+    await tester.pump();
+
+    expect(tester.widget<IconButton>(shareButtonFinder).onPressed, isNull);
+    expect(tester.widget<Switch>(aliceSwitchFinder).onChanged, isNotNull);
+
+    // Second rapid tap while bank info is still loading must be ignored.
+    await tester.tap(shareButtonFinder, warnIfMissed: false);
+    await tester.pump();
+
+    bankCompleter.complete(null);
     await tester.pumpAndSettle();
 
-    expect(fake.buildCalls, greaterThan(callsBeforeRetry));
-    expect(find.text('Office Lunch'), findsOneWidget);
+    expect(shareCalls, hasLength(1));
+    expect(shareCalls.single.method, 'share');
+    expect(tester.widget<IconButton>(shareButtonFinder).onPressed, isNotNull);
   });
 }

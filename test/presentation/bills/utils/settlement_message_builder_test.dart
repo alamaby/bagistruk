@@ -37,7 +37,7 @@ void main() {
 
   const expectedPlayStoreUrl =
       'https://play.google.com/store/apps/details?id=com.alamaby.bagistruk'
-      '&referrer=utm_source%3Dbagistruk_app%26utm_medium%3Dsettlement_message';
+      '&referrer=utm_source%3Dbagistruk_app%26utm_campaign%3Dsettlement_message';
 
   group('SettlementMessageBuilder', () {
     test('basic template includes promo footer', () {
