@@ -45,7 +45,7 @@ final class BillTemplatesProvider
   BillTemplates create() => BillTemplates();
 }
 
-String _$billTemplatesHash() => r'70266304b2bfa1b7a0406704d3f796429c130e5d';
+String _$billTemplatesHash() => r'546554157e0a1d0e98d28d0a530f0b4b5c23229c';
 
 /// M4/F12 template list + mutations. List loads on build (PostgREST SELECT,
 /// RLS owner-only); create/instantiate/delete go through the

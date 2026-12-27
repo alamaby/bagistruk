@@ -8,20 +8,20 @@ part of 'preferences_providers.dart';
 
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // ignore_for_file: type=lint, type=warning
-/// Active locale derived from [ProfileNotifier]. Defaults to device language
-/// until the profile row resolves.
+/// Active locale derived from [ProfileNotifier], falling back to the local
+/// SharedPreferences cache during cold start before falling back to OS locale.
 
 @ProviderFor(localePref)
 const localePrefProvider = LocalePrefProvider._();
 
-/// Active locale derived from [ProfileNotifier]. Defaults to device language
-/// until the profile row resolves.
+/// Active locale derived from [ProfileNotifier], falling back to the local
+/// SharedPreferences cache during cold start before falling back to OS locale.
 
 final class LocalePrefProvider
     extends $FunctionalProvider<Locale, Locale, Locale>
     with $Provider<Locale> {
-  /// Active locale derived from [ProfileNotifier]. Defaults to device language
-  /// until the profile row resolves.
+  /// Active locale derived from [ProfileNotifier], falling back to the local
+  /// SharedPreferences cache during cold start before falling back to OS locale.
   const LocalePrefProvider._()
     : super(
         from: null,
@@ -55,7 +55,7 @@ final class LocalePrefProvider
   }
 }
 
-String _$localePrefHash() => r'e5425c982eeb664a835cf2e543490b9803645114';
+String _$localePrefHash() => r'05b8736eafc45976380b262c42000491f4dc243e';
 
 @ProviderFor(themeModePref)
 const themeModePrefProvider = ThemeModePrefProvider._();
@@ -96,7 +96,7 @@ final class ThemeModePrefProvider
   }
 }
 
-String _$themeModePrefHash() => r'11bebe37d4f9bf74fa7c2c817675e6906463085b';
+String _$themeModePrefHash() => r'a6b4c29657cc75707aeea0cb57a93d8a0b06bfed';
 
 /// Transient theme override for live preview. Set by the onboarding theme
 /// picker; cleared on pop / successful persist / replay-finish so it never
@@ -208,4 +208,4 @@ final class CurrencyPrefProvider
   }
 }
 
-String _$currencyPrefHash() => r'8ecc2000b43fafddf4289555d6660ec8a53c03dd';
+String _$currencyPrefHash() => r'5ea88424d70ba5029343930a8b4e2282ec78e019';
