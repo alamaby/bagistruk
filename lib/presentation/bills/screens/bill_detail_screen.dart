@@ -129,6 +129,9 @@ class _BodyState extends ConsumerState<_Body> {
   // Prevents double-taps from launching concurrent heavy exports or duplicate
   // share sheets.
   bool _exporting = false;
+  // Prevents double-taps from triggering concurrent bank fetches or duplicate
+  // share sheets while sharing a participant's settlement message.
+  bool _sharing = false;
 
   BillDetailState get state => widget.state;
   String get billId => widget.billId;
@@ -181,28 +184,35 @@ class _BodyState extends ConsumerState<_Body> {
     BuildContext context,
     Participant participant,
   ) async {
+    if (_sharing) return;
     final l10n = AppL10n.of(context);
-    final creditStatus = await ref.read(ocrCreditStatusProvider.future);
-    final isPlus = creditStatus?.isPlus ?? false;
-    final bankInfo = isPlus
-        ? await ref.read(transferBankInfoProvider.future)
-        : null;
-    final splitState = SplitState(
-      bill: state.bill,
-      items: state.items,
-      participants: state.participants,
-      assignments: state.assignments,
-    );
-    await launchSettlementShare(
-      context: context,
-      participant: participant,
-      state: splitState,
-      currency: currency,
-      l10n: l10n,
-      template: SettlementMessageTemplate.basic,
-      subject: '${l10n.settlementMessageBillPrefix} ${state.bill.title}',
-      bankInfo: bankInfo,
-    );
+    setState(() => _sharing = true);
+    try {
+      // Bank transfer info is included for all signed-in users (Free & Plus)
+      // so shared settlement messages remain useful to recipients. Degrade
+      // gracefully when fetching fails or times out because sending the bill
+      // matters more than attaching the account.
+      final bankInfo = await readTransferBankInfoForShare(ref);
+      if (!context.mounted) return;
+      final splitState = SplitState(
+        bill: state.bill,
+        items: state.items,
+        participants: state.participants,
+        assignments: state.assignments,
+      );
+      await launchSettlementShare(
+        context: context,
+        participant: participant,
+        state: splitState,
+        currency: currency,
+        l10n: l10n,
+        template: SettlementMessageTemplate.basic,
+        subject: '${l10n.settlementMessageBillPrefix} ${state.bill.title}',
+        bankInfo: bankInfo,
+      );
+    } finally {
+      if (mounted) setState(() => _sharing = false);
+    }
   }
 
   Future<void> _exportCsv(BuildContext context) async {
@@ -410,7 +420,7 @@ class _BodyState extends ConsumerState<_Body> {
                 total: byId[p.id],
                 currency: currency,
                 onChanged: () => _toggle(context, p.id),
-                onShare: () => _shareParticipant(context, p),
+                onShare: _sharing ? null : () => _shareParticipant(context, p),
               ),
             ),
       ],
@@ -705,7 +715,7 @@ class _ParticipantTile extends StatelessWidget {
   final ParticipantTotal? total;
   final NumberFormat currency;
   final VoidCallback onChanged;
-  final VoidCallback onShare;
+  final VoidCallback? onShare;
 
   @override
   Widget build(BuildContext context) {

@@ -45,7 +45,7 @@ final class ProfileNotifierProvider
   ProfileNotifier create() => ProfileNotifier();
 }
 
-String _$profileNotifierHash() => r'48d531cdb660b2b1b7d4f20617395343f3648fe8';
+String _$profileNotifierHash() => r'65bf0ce58e434640de111ec811ad0956afc3b46b';
 
 /// Loads and exposes the current user's profile (with email + anon flag merged
 /// in from the active session). All preference mutations go through this

@@ -425,10 +425,6 @@ class AppL10nId extends AppL10n {
       'Tambahkan rekening untuk pesan WhatsApp settlement.';
 
   @override
-  String get transferBankSettingsLockedSubtitle =>
-      'Khusus Plus. Info bank bisa ikut di pesan WhatsApp settlement.';
-
-  @override
   String get transferBankScreenTitle => 'Bank Transfer';
 
   @override
@@ -446,10 +442,6 @@ class AppL10nId extends AppL10n {
   @override
   String get transferBankShareHint =>
       'Kalau terisi, info ini ikut muncul di pesan yang dibagikan ke WhatsApp.';
-
-  @override
-  String get transferBankPlusOnly =>
-      'Info bank transfer adalah fitur Plus. Upgrade untuk menyimpan rekening dan menambahkannya ke pesan settlement.';
 
   @override
   String get transferBankRequired =>

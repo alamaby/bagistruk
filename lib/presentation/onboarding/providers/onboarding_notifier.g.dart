@@ -42,7 +42,7 @@ final class OnboardingNotifierProvider
 }
 
 String _$onboardingNotifierHash() =>
-    r'c7b759c106462194b1b6ba5fabf0d6594547d072';
+    r'fdafa94b1433737e4ed068200c911b7dd380f58c';
 
 abstract class _$OnboardingNotifier extends $Notifier<bool> {
   bool build();

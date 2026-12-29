@@ -45,10 +45,8 @@ class _FakeBillingService extends Fake implements GooglePlayBillingService {
   Future<bool> isAvailable() async => true;
 
   @override
-  Future<ProductDetailsResponse> loadProducts() async => ProductDetailsResponse(
-    productDetails: products,
-    notFoundIDs: const [],
-  );
+  Future<ProductDetailsResponse> loadProducts() async =>
+      ProductDetailsResponse(productDetails: products, notFoundIDs: const []);
 }
 
 class _FakeAuthRepository extends Fake implements IAuthRepository {
@@ -124,145 +122,153 @@ void main() {
     );
   });
 
-  testWidgets('anonymous guest displays anon label, credits, and hides signed-in-only tiles', (
-    tester,
-  ) async {
-    await _pumpSettings(
-      tester,
-      authSnapshot: const AuthSnapshot(userId: 'anon-1', isAnonymous: true),
-      profile: const UserProfile(id: 'anon-1', isAnonymous: true),
-      creditStatus: const OcrCreditStatus(
-        planCode: 'anonymous',
-        balance: 3,
-        monthlyAllowance: 5,
-        adsEnabled: true,
-        plusFeaturesEnabled: false,
-      ),
-    );
+  testWidgets(
+    'anonymous guest displays anon label, credits, and hides signed-in-only tiles',
+    (tester) async {
+      await _pumpSettings(
+        tester,
+        authSnapshot: const AuthSnapshot(userId: 'anon-1', isAnonymous: true),
+        profile: const UserProfile(id: 'anon-1', isAnonymous: true),
+        creditStatus: const OcrCreditStatus(
+          planCode: 'anonymous',
+          balance: 3,
+          monthlyAllowance: 5,
+          adsEnabled: true,
+          plusFeaturesEnabled: false,
+        ),
+      );
 
-    expect(find.text('Me'), findsOneWidget);
-    expect(find.text('Guest Account'), findsOneWidget);
-    expect(find.text('3/5 remaining (anonymous)'), findsOneWidget);
-    expect(
-      find.text('Create an account first to buy Plus or top up credits.'),
-      findsOneWidget,
-    );
-    expect(find.text('Bank transfer info'), findsNothing);
-    expect(find.text('Log Out'), findsNothing);
-    // Characterization: Delete Account is currently visible even for guests
-    // (not gated by `if (!isAnon)` in settings_screen.dart:290-303).
-    expect(find.text('Delete Account'), findsOneWidget);
-    expect(find.text('Create Permanent Account'), findsOneWidget);
-  });
+      expect(find.text('Me'), findsOneWidget);
+      expect(find.text('Guest Account'), findsOneWidget);
+      expect(find.text('3/5 remaining (anonymous)'), findsOneWidget);
+      expect(
+        find.text('Create an account first to buy Plus or top up credits.'),
+        findsOneWidget,
+      );
+      expect(find.text('Bank transfer info'), findsNothing);
+      expect(find.text('Log Out'), findsNothing);
+      // Characterization: Delete Account is currently visible even for guests
+      // (not gated by `if (!isAnon)` in settings_screen.dart:290-303).
+      expect(find.text('Delete Account'), findsOneWidget);
+      expect(find.text('Create Permanent Account'), findsOneWidget);
+    },
+  );
 
-  testWidgets('signed-in Free user shows profile, locked Bank transfer info, and upgrade CTA', (
-    tester,
-  ) async {
-    await _pumpSettings(
-      tester,
-      authSnapshot: const AuthSnapshot(
-        userId: 'user-free',
-        isAnonymous: false,
-        emailConfirmed: true,
-      ),
-      profile: const UserProfile(
-        id: 'user-free',
-        displayName: 'Budi Santoso',
-        email: 'budi@example.com',
-        isAnonymous: false,
-      ),
-      creditStatus: const OcrCreditStatus(
-        planCode: 'free',
-        balance: 8,
-        monthlyAllowance: 10,
-        adsEnabled: true,
-        plusFeaturesEnabled: false,
-      ),
-    );
+  testWidgets(
+    'signed-in Free user shows profile, unlocked Bank transfer info, and upgrade CTA',
+    (tester) async {
+      await _pumpSettings(
+        tester,
+        authSnapshot: const AuthSnapshot(
+          userId: 'user-free',
+          isAnonymous: false,
+          emailConfirmed: true,
+        ),
+        profile: const UserProfile(
+          id: 'user-free',
+          displayName: 'Budi Santoso',
+          email: 'budi@example.com',
+          isAnonymous: false,
+        ),
+        creditStatus: const OcrCreditStatus(
+          planCode: 'free',
+          balance: 8,
+          monthlyAllowance: 10,
+          adsEnabled: true,
+          plusFeaturesEnabled: false,
+        ),
+      );
 
-    expect(find.text('Budi Santoso'), findsOneWidget);
-    expect(find.text('budi@example.com'), findsOneWidget);
-    expect(find.text('8/10 remaining (free)'), findsOneWidget);
-    expect(find.text('Free'), findsOneWidget);
-    expect(find.text('Subscribe monthly • Rp 29.000'), findsOneWidget);
-    expect(find.text('Bank transfer info'), findsOneWidget);
-    expect(find.text('Plus only.'), findsWidgets);
-    await tester.scrollUntilVisible(
-      find.text('Log Out'),
-      200,
-      scrollable: find.byType(Scrollable).first,
-    );
-    expect(find.text('Log Out'), findsOneWidget);
-  });
+      expect(find.text('Budi Santoso'), findsOneWidget);
+      expect(find.text('budi@example.com'), findsOneWidget);
+      expect(find.text('8/10 remaining (free)'), findsOneWidget);
+      expect(find.text('Free'), findsOneWidget);
+      expect(find.text('Subscribe monthly • Rp 29.000'), findsOneWidget);
+      expect(find.text('Bank transfer info'), findsOneWidget);
+      expect(
+        find.text('Add an account for WhatsApp settlement messages.'),
+        findsOneWidget,
+      );
+      expect(find.text('Plus only.'), findsWidgets);
+      await tester.scrollUntilVisible(
+        find.text('Log Out'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(find.text('Log Out'), findsOneWidget);
+    },
+  );
 
-  testWidgets('signed-in Plus user shows active Plus status, expiry date, and unlocked Bank transfer info', (
-    tester,
-  ) async {
-    await _pumpSettings(
-      tester,
-      authSnapshot: const AuthSnapshot(
-        userId: 'user-plus',
-        isAnonymous: false,
-        emailConfirmed: true,
-      ),
-      profile: const UserProfile(
-        id: 'user-plus',
-        displayName: 'Siti Aminah',
-        email: 'siti@example.com',
-        isAnonymous: false,
-      ),
-      creditStatus: OcrCreditStatus(
-        planCode: 'plus',
-        balance: 95,
-        monthlyAllowance: 100,
-        adsEnabled: false,
-        plusFeaturesEnabled: true,
-        entitlementSource: 'google_play_subscription',
-        subscriptionExpiresAt: DateTime.utc(2027, 1, 15, 12, 0),
-      ),
-    );
+  testWidgets(
+    'signed-in Plus user shows active Plus status, expiry date, and unlocked Bank transfer info',
+    (tester) async {
+      await _pumpSettings(
+        tester,
+        authSnapshot: const AuthSnapshot(
+          userId: 'user-plus',
+          isAnonymous: false,
+          emailConfirmed: true,
+        ),
+        profile: const UserProfile(
+          id: 'user-plus',
+          displayName: 'Siti Aminah',
+          email: 'siti@example.com',
+          isAnonymous: false,
+        ),
+        creditStatus: OcrCreditStatus(
+          planCode: 'plus',
+          balance: 95,
+          monthlyAllowance: 100,
+          adsEnabled: false,
+          plusFeaturesEnabled: true,
+          entitlementSource: 'google_play_subscription',
+          subscriptionExpiresAt: DateTime.utc(2027, 1, 15, 12, 0),
+        ),
+      );
 
-    expect(find.text('Siti Aminah'), findsOneWidget);
-    expect(find.text('Plus active'), findsOneWidget);
-    expect(find.textContaining('Plus expires:'), findsOneWidget);
-    expect(find.text('Bank transfer info'), findsOneWidget);
-    expect(
-      find.text('Add an account for WhatsApp settlement messages.'),
-      findsOneWidget,
-    );
-  });
+      expect(find.text('Siti Aminah'), findsOneWidget);
+      expect(find.text('Plus active'), findsOneWidget);
+      expect(find.textContaining('Plus expires:'), findsOneWidget);
+      expect(find.text('Bank transfer info'), findsOneWidget);
+      expect(
+        find.text('Add an account for WhatsApp settlement messages.'),
+        findsOneWidget,
+      );
+    },
+  );
 
-  testWidgets('when userId is null and ensureSignedIn fails, shows error view with Retry', (
-    tester,
-  ) async {
-    final authRepo = _FakeAuthRepository(
-      ensureSignedInResult: const ResultFailure(Failure.network('offline')),
-    );
+  testWidgets(
+    'when userId is null and ensureSignedIn fails, shows error view with Retry',
+    (tester) async {
+      final authRepo = _FakeAuthRepository(
+        ensureSignedInResult: const ResultFailure(Failure.network('offline')),
+      );
 
-    await _pumpSettings(
-      tester,
-      authSnapshot: const AuthSnapshot(userId: null, isAnonymous: true),
-      profile: const UserProfile(id: '', isAnonymous: true),
-      creditStatus: const OcrCreditStatus(
-        planCode: 'free',
-        balance: 0,
-        monthlyAllowance: 10,
-        adsEnabled: true,
-        plusFeaturesEnabled: false,
-      ),
-      authRepo: authRepo,
-    );
+      await _pumpSettings(
+        tester,
+        authSnapshot: const AuthSnapshot(userId: null, isAnonymous: true),
+        profile: const UserProfile(id: '', isAnonymous: true),
+        creditStatus: const OcrCreditStatus(
+          planCode: 'free',
+          balance: 0,
+          monthlyAllowance: 10,
+          adsEnabled: true,
+          plusFeaturesEnabled: false,
+        ),
+        authRepo: authRepo,
+      );
 
-    expect(authRepo.ensureSignedInCalls, 1);
-    expect(
-      find.text('Something went wrong. Please try again.'),
-      findsOneWidget,
-    );
-    expect(find.text('Retry'), findsOneWidget);
+      expect(authRepo.ensureSignedInCalls, 1);
+      expect(
+        find.text('Something went wrong. Please try again.'),
+        findsOneWidget,
+      );
+      expect(find.text('Retry'), findsOneWidget);
 
-    await tester.tap(find.text('Retry'));
-    await tester.pump();
-    await tester.pump();
-    expect(authRepo.ensureSignedInCalls, 2);
-  });
+      await tester.tap(find.text('Retry'));
+      await tester.pump();
+      await tester.pump();
+      expect(authRepo.ensureSignedInCalls, 2);
+    },
+  );
 }

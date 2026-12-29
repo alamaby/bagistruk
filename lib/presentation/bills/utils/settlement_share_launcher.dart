@@ -13,9 +13,10 @@ import 'settlement_message_builder.dart';
 /// Canonical share launcher for per-participant settlement messages.
 ///
 /// Opens WhatsApp directly when [participant] has a parseable phone number,
-/// otherwise falls back to the native OS share sheet. Both paths share the
-/// same [SettlementMessageBuilder] so the message format stays consistent
-/// whether invoked from Bill Details or Split Summary.
+/// except for [SettlementMessageTemplate.allParticipants], which always uses
+/// the native OS share sheet so the sender can pick a group chat. Both paths
+/// share the same [SettlementMessageBuilder] so the message format stays
+/// consistent whether invoked from Bill Details or Split Summary.
 Future<void> launchSettlementShare({
   required BuildContext context,
   required Participant participant,
@@ -38,6 +39,12 @@ Future<void> launchSettlementShare({
           participantId: participant.id,
           includeWhatsappLink: false,
         );
+    // The all-participants recap is meant for a group chat, so always open the
+    // system share sheet instead of jumping into one participant's DM.
+    if (template == SettlementMessageTemplate.allParticipants) {
+      await Share.share(message, subject: subject);
+      return;
+    }
     final waLink = PhoneFormatter.waMeLink(participant.phone);
     if (waLink != null) {
       final uri = Uri.parse('$waLink?text=${Uri.encodeComponent(message)}');

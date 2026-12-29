@@ -6,7 +6,6 @@ import 'package:intl/intl.dart';
 
 import '../../../core/format/currency_formatter.dart';
 import '../../../domain/entities/participant.dart';
-import '../../../domain/entities/transfer_bank_info.dart';
 import '../../../l10n/generated/app_l10n.dart';
 import '../../credits/providers/ocr_credit_status_provider.dart';
 import '../../settings/providers/transfer_bank_info_provider.dart';
@@ -49,12 +48,6 @@ class SplitSummarySheet extends ConsumerWidget {
       _ => null,
     };
     final isPlus = creditStatus?.isPlus ?? false;
-    final bankInfo = isPlus
-        ? switch (ref.watch(transferBankInfoProvider)) {
-            AsyncData(:final value) => value,
-            _ => null,
-          }
-        : null;
 
     return DraggableScrollableSheet(
       expand: false,
@@ -88,7 +81,6 @@ class SplitSummarySheet extends ConsumerWidget {
                 currency: currency,
                 l10n: l10n,
                 isPlus: isPlus,
-                bankInfo: bankInfo,
               ),
           ],
         ),
@@ -97,7 +89,7 @@ class SplitSummarySheet extends ConsumerWidget {
   }
 }
 
-class _ParticipantSummaryCard extends StatelessWidget {
+class _ParticipantSummaryCard extends ConsumerStatefulWidget {
   const _ParticipantSummaryCard({
     required this.participant,
     required this.items,
@@ -106,7 +98,6 @@ class _ParticipantSummaryCard extends StatelessWidget {
     required this.currency,
     required this.l10n,
     required this.isPlus,
-    required this.bankInfo,
   });
 
   final Participant participant;
@@ -116,46 +107,79 @@ class _ParticipantSummaryCard extends StatelessWidget {
   final NumberFormat currency;
   final AppL10n l10n;
   final bool isPlus;
-  final TransferBankInfo? bankInfo;
 
-  SettlementMessageBuilder get _messageBuilder => SettlementMessageBuilder(
-    state: bill,
-    currency: currency,
-    l10n: l10n,
-    bankInfo: bankInfo,
-  );
+  @override
+  ConsumerState<_ParticipantSummaryCard> createState() =>
+      _ParticipantSummaryCardState();
+}
 
-  Future<void> _shareSystem(BuildContext context) async {
-    final template = await _chooseTemplate(context, l10n.splitSummaryShare);
-    if (template == null) return;
-    await launchSettlementShare(
-      context: context,
-      participant: participant,
-      state: bill,
-      currency: currency,
-      l10n: l10n,
-      template: template,
-      subject:
-          '${l10n.settlementMessageBillPrefix} ${bill.bill.title} - ${participant.name}',
-      bankInfo: bankInfo,
-    );
+class _ParticipantSummaryCardState
+    extends ConsumerState<_ParticipantSummaryCard> {
+  // Prevents double-taps from triggering overlapping bank fetches, duplicate
+  // template pickers, or concurrent share sheets.
+  bool _busy = false;
+
+  Participant get participant => widget.participant;
+  List<ParticipantItemShare> get items => widget.items;
+  ParticipantTotal get total => widget.total;
+  SplitState get bill => widget.bill;
+  NumberFormat get currency => widget.currency;
+  AppL10n get l10n => widget.l10n;
+  bool get isPlus => widget.isPlus;
+
+  Future<void> _shareSystem() async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      // Start loading bank info before opening the template picker so wait
+      // time overlaps with user selection. Sharing still proceeds without bank
+      // details if the fetch fails or times out because sending the bill
+      // matters more than attaching the account.
+      final bankInfoFuture = readTransferBankInfoForShare(ref);
+      final template = await _chooseTemplate(context, l10n.splitSummaryShare);
+      if (template == null || !mounted) return;
+      final bankInfo = await bankInfoFuture;
+      if (!mounted) return;
+      await launchSettlementShare(
+        context: context,
+        participant: participant,
+        state: bill,
+        currency: currency,
+        l10n: l10n,
+        template: template,
+        subject:
+            '${l10n.settlementMessageBillPrefix} ${bill.bill.title} - ${participant.name}',
+        bankInfo: bankInfo,
+      );
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
   }
 
-  Future<void> _copyToClipboard(BuildContext context) async {
-    final template = await _chooseTemplate(context, l10n.splitSummaryCopy);
-    if (template == null) return;
-    await Clipboard.setData(
-      ClipboardData(
-        text: _messageBuilder.build(
-          template: template,
-          participantId: participant.id,
-        ),
-      ),
-    );
-    if (context.mounted) {
+  Future<void> _copyToClipboard() async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      // Overlap bank info loading with template selection; if unavailable or
+      // slow, still copy the settlement message without bank details.
+      final bankInfoFuture = readTransferBankInfoForShare(ref);
+      final template = await _chooseTemplate(context, l10n.splitSummaryCopy);
+      if (template == null || !mounted) return;
+      final bankInfo = await bankInfoFuture;
+      if (!mounted) return;
+      final message = SettlementMessageBuilder(
+        state: bill,
+        currency: currency,
+        l10n: l10n,
+        bankInfo: bankInfo,
+      ).build(template: template, participantId: participant.id);
+      await Clipboard.setData(ClipboardData(text: message));
+      if (!mounted) return;
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
         ..showSnackBar(SnackBar(content: Text(l10n.splitSummaryCopied)));
+    } finally {
+      if (mounted) setState(() => _busy = false);
     }
   }
 
@@ -163,8 +187,9 @@ class _ParticipantSummaryCard extends StatelessWidget {
     BuildContext context,
     String title,
   ) async {
-    if (!isPlus) return SettlementMessageTemplate.basic;
-
+    // Recipients see Basic and All-participants recap messages, so both are
+    // available to everyone. Compact and Detailed formats only benefit the
+    // bill owner and remain Plus-only.
     return showModalBottomSheet<SettlementMessageTemplate>(
       context: context,
       showDragHandle: true,
@@ -192,26 +217,30 @@ class _ParticipantSummaryCard extends StatelessWidget {
                   Navigator.of(ctx).pop(SettlementMessageTemplate.basic),
             ),
             _TemplateTile(
-              icon: Icons.short_text,
-              title: l10n.settlementTemplateCompact,
-              isPlus: true,
-              onTap: () =>
-                  Navigator.of(ctx).pop(SettlementMessageTemplate.compactPlus),
-            ),
-            _TemplateTile(
-              icon: Icons.format_list_bulleted,
-              title: l10n.settlementTemplateDetailed,
-              isPlus: true,
-              onTap: () =>
-                  Navigator.of(ctx).pop(SettlementMessageTemplate.detailedPlus),
-            ),
-            _TemplateTile(
               icon: Icons.groups_outlined,
               title: l10n.settlementTemplateAll,
-              isPlus: true,
-              onTap: () =>
-                  Navigator.of(ctx).pop(SettlementMessageTemplate.allPlus),
+              onTap: () => Navigator.of(
+                ctx,
+              ).pop(SettlementMessageTemplate.allParticipants),
             ),
+            if (isPlus) ...[
+              _TemplateTile(
+                icon: Icons.short_text,
+                title: l10n.settlementTemplateCompact,
+                isPlus: true,
+                onTap: () => Navigator.of(
+                  ctx,
+                ).pop(SettlementMessageTemplate.compactPlus),
+              ),
+              _TemplateTile(
+                icon: Icons.format_list_bulleted,
+                title: l10n.settlementTemplateDetailed,
+                isPlus: true,
+                onTap: () => Navigator.of(
+                  ctx,
+                ).pop(SettlementMessageTemplate.detailedPlus),
+              ),
+            ],
             SizedBox(height: 8.h),
           ],
         ),
@@ -328,7 +357,7 @@ class _ParticipantSummaryCard extends StatelessWidget {
             children: [
               Expanded(
                 child: OutlinedButton.icon(
-                  onPressed: () => _copyToClipboard(context),
+                  onPressed: _busy ? null : _copyToClipboard,
                   icon: const Icon(Icons.content_copy, size: 18),
                   label: Text(l10n.splitSummaryCopy),
                   style: OutlinedButton.styleFrom(
@@ -342,7 +371,7 @@ class _ParticipantSummaryCard extends StatelessWidget {
               SizedBox(width: 8.w),
               Expanded(
                 child: FilledButton.tonalIcon(
-                  onPressed: () => _shareSystem(context),
+                  onPressed: _busy ? null : _shareSystem,
                   icon: const Icon(Icons.share, size: 18),
                   label: Text(l10n.splitSummaryShare),
                   style: FilledButton.styleFrom(

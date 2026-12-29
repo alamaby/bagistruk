@@ -803,12 +803,6 @@ abstract class AppL10n {
   /// **'Tambahkan rekening untuk pesan WhatsApp settlement.'**
   String get transferBankSettingsSubtitle;
 
-  /// No description provided for @transferBankSettingsLockedSubtitle.
-  ///
-  /// In id, this message translates to:
-  /// **'Khusus Plus. Info bank bisa ikut di pesan WhatsApp settlement.'**
-  String get transferBankSettingsLockedSubtitle;
-
   /// No description provided for @transferBankScreenTitle.
   ///
   /// In id, this message translates to:
@@ -844,12 +838,6 @@ abstract class AppL10n {
   /// In id, this message translates to:
   /// **'Kalau terisi, info ini ikut muncul di pesan yang dibagikan ke WhatsApp.'**
   String get transferBankShareHint;
-
-  /// No description provided for @transferBankPlusOnly.
-  ///
-  /// In id, this message translates to:
-  /// **'Info bank transfer adalah fitur Plus. Upgrade untuk menyimpan rekening dan menambahkannya ke pesan settlement.'**
-  String get transferBankPlusOnly;
 
   /// No description provided for @transferBankRequired.
   ///

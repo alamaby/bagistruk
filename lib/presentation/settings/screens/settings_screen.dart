@@ -217,22 +217,15 @@ class _SettingsBodyState extends ConsumerState<_SettingsBody> {
           isAnonymous: isAnon,
           isPlus: creditStatus?.isPlus ?? false,
         ),
+        // Bank transfer info is open to all signed-in users (Free & Plus) so
+        // shared settlement messages stay complete; guests remain excluded
+        // because the data lives on the account profile.
         if (!isAnon)
           ListTile(
-            leading: const _PlusFeatureLeadingIcon(
-              icon: Icons.account_balance_outlined,
-            ),
+            leading: const Icon(Icons.account_balance_outlined),
             title: Text(l10n.transferBankSettingsTitle),
-            subtitle: Text(
-              (creditStatus?.isPlus ?? false)
-                  ? l10n.transferBankSettingsSubtitle
-                  : l10n.plusOnlyShort,
-            ),
-            trailing: _SettingsTileTrailing(
-              infoTitle: l10n.transferBankSettingsTitle,
-              infoMessage: l10n.transferBankSettingsLockedSubtitle,
-              showInfo: !(creditStatus?.isPlus ?? false),
-            ),
+            subtitle: Text(l10n.transferBankSettingsSubtitle),
+            trailing: const Icon(Icons.chevron_right),
             onTap: () => context.pushNamed(Routes.transferBankInfoName),
           ),
         if (!isAnon)
